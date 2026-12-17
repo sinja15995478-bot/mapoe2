@@ -1476,14 +1476,32 @@
   }
 
   async function toggleRemoteHud(hudName) {
+    const hudNamesKo = {
+      toolbar: '통합 미니 툴바',
+      price: '시세 · 티어 오버레이',
+      waystone: '위험 경로석 오버레이',
+      act: '미니 액트 HUD',
+      trade: '거래 귓속말 HUD',
+      chat: '수다방 HUD',
+      cheat: '퀵 치트시트 HUD'
+    };
+    const box = document.getElementById('updateStatusBox');
     try {
-      await fetch(BRIDGE_BASE + '/api/hud/toggle', {
+      const res = await fetch(BRIDGE_BASE + '/api/hud/toggle', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ hud: hudName })
       });
+      const data = await res.json();
+      if (box && data && data.ok) {
+        box.classList.remove('hidden');
+        box.textContent = `✓ [${hudNamesKo[hudName] || hudName}] 토글 신호를 로컬 ExilePulse.exe에 전달했습니다. (화면 위/우측에 표시됨)`;
+      }
     } catch (_) {
-      alert('로컬 ExilePulse.exe 실행 중일 때 인게임 HUD를 원격 토글할 수 있습니다.');
+      if (box) {
+        box.classList.remove('hidden');
+        box.textContent = '⚠ 로컬 ExilePulse.exe가 실행 중인 Windows PC에서만 인게임 오버레이 HUD를 띄울 수 있습니다.';
+      }
     }
   }
 

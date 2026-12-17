@@ -18,6 +18,7 @@ namespace ExilePulse
         private int _sampleIndex;
         private bool _isPinned;
         private bool _suppressSliderEvents;
+        private DateTime _shownAtUtc = DateTime.MinValue;
 
         private Border _rootBorder;
         private Border _topAccentBar;
@@ -76,7 +77,7 @@ namespace ExilePulse
 
             Deactivated += delegate
             {
-                if (!_isPinned && IsVisible)
+                if (!_isPinned && IsVisible && (DateTime.UtcNow - _shownAtUtc).TotalMilliseconds > 500)
                 {
                     Hide();
                 }
@@ -451,6 +452,7 @@ namespace ExilePulse
         public void ShowForItem(ParsedItem item, int screenX, int screenY)
         {
             _currentItem = item;
+            _shownAtUtc = DateTime.UtcNow;
             RenderItemFull();
 
             if (!IsVisible) Show();
