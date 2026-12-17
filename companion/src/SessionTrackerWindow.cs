@@ -94,8 +94,7 @@ namespace ExilePulse
         private TextBlock _timerText;
         private TextBlock _mapsText;
         private TextBlock _avgMapText;
-        private TextBlock _netWorthText;
-        private TextBlock _divPerHourText;
+        private TextBlock _mapsPerHourText;
         private TextBlock _zoneStatusText;
         private Button _pauseBtn;
         private Button _lockBtn;
@@ -119,7 +118,6 @@ namespace ExilePulse
             Top = 64;
 
             BuildUi();
-            RefreshStashMetricsAsync(false);
 
             _timer = new DispatcherTimer();
             _timer.Interval = TimeSpan.FromSeconds(1);
@@ -201,14 +199,13 @@ namespace ExilePulse
 
             _timerText = new TextBlock { Text = "00:00:00", Foreground = BrushFromHex("#FFFFFF"), FontSize = 15, FontWeight = FontWeights.ExtraBold };
             _mapsText = new TextBlock { Text = "0 맵", Foreground = BrushFromHex("#67D3F5"), FontSize = 15, FontWeight = FontWeights.ExtraBold };
-            _avgMapText = new TextBlock { Text = "평균 --:--", Foreground = BrushFromHex("#8A95AC"), FontSize = 10 };
-            _netWorthText = new TextBlock { Text = "-- Div", Foreground = BrushFromHex("#F3CF82"), FontSize = 14, FontWeight = FontWeights.Bold };
-            _divPerHourText = new TextBlock { Text = "-- Div/h", Foreground = BrushFromHex("#7AE8A8"), FontSize = 14, FontWeight = FontWeights.Bold };
+            _avgMapText = new TextBlock { Text = "--:--", Foreground = BrushFromHex("#F3CF82"), FontSize = 14, FontWeight = FontWeights.Bold };
+            _mapsPerHourText = new TextBlock { Text = "0.0 맵/h", Foreground = BrushFromHex("#7AE8A8"), FontSize = 14, FontWeight = FontWeights.Bold };
 
             Border c1 = MakeMetricCard("세션 시간", _timerText, null);
-            Border c2 = MakeMetricCard("완료 맵", _mapsText, _avgMapText);
-            Border c3 = MakeMetricCard("창고 총 자산", _netWorthText, null);
-            Border c4 = MakeMetricCard("시간당 수익", _divPerHourText, null);
+            Border c2 = MakeMetricCard("완료 맵", _mapsText, null);
+            Border c3 = MakeMetricCard("맵당 평균 시간", _avgMapText, null);
+            Border c4 = MakeMetricCard("시간당 페이스", _mapsPerHourText, null);
 
             Grid.SetRow(c1, 0); Grid.SetColumn(c1, 0);
             Grid.SetRow(c2, 0); Grid.SetColumn(c2, 2);
@@ -236,10 +233,6 @@ namespace ExilePulse
                 _state.IncrementMapManual();
                 UpdateTimerUi();
             };
-            Button snapBtn = MakeMiniBtn("📸 스냅샷", "#292316", "#F3CF82");
-            snapBtn.Margin = new Thickness(0, 0, 4, 4);
-            snapBtn.Click += delegate { RefreshStashMetricsAsync(true); };
-
             Button resetBtn = MakeMiniBtn("리셋", "#2D1C22", "#FF8E96");
             resetBtn.Margin = new Thickness(0, 0, 0, 4);
             resetBtn.Click += delegate
@@ -251,7 +244,6 @@ namespace ExilePulse
 
             actions.Children.Add(_pauseBtn);
             actions.Children.Add(addMapBtn);
-            actions.Children.Add(snapBtn);
             actions.Children.Add(resetBtn);
             main.Children.Add(actions);
 
@@ -344,37 +336,16 @@ namespace ExilePulse
             {
                 double avgSec = _state.ElapsedSeconds / _state.MapsCompleted;
                 TimeSpan avg = TimeSpan.FromSeconds(avgSec);
-                _avgMapText.Text = string.Format("평균 {0:00}:{1:00}/맵", (int)avg.TotalMinutes, avg.Seconds);
+                _avgMapText.Text = string.Format("{0:00}:{1:00}/맵", (int)avg.TotalMinutes, avg.Seconds);
+                double hours = Math.Max(1.0 / 60.0, _state.ElapsedSeconds / 3600.0);
+                double mph = _state.MapsCompleted / hours;
+                _mapsPerHourText.Text = string.Format(CultureInfo.InvariantCulture, "{0:0.0} 맵/h", mph);
             }
             else
             {
-                _avgMapText.Text = "평균 --:--";
+                _avgMapText.Text = "--:--";
+                _mapsPerHourText.Text = "0.0 맵/h";
             }
-        }
-
-        private void RefreshStashMetricsAsync(bool takeSnapshot)
-        {
-            if (_stash == null) return;
-            string league = (_repo != null && _repo.Manifest != null) ? _repo.Manifest.league : "Standard";
-            ThreadPool.QueueUserWorkItem(delegate
-            {
-                try
-                {
-                    Dictionary<string, object> eval = takeSnapshot
-                        ? _stash.TakeSnapshot(league, null, 0, "HUD 스냅샷")
-                        : _stash.EvaluateStash(league, null, 0, null);
-                    if (eval == null) return;
-                    double div = eval.ContainsKey("totalDiv") ? Convert.ToDouble(eval["totalDiv"]) : 0;
-                    double dph = eval.ContainsKey("divPerHour") ? Convert.ToDouble(eval["divPerHour"]) : 0;
-                    Dispatcher.BeginInvoke((Action)delegate
-                    {
-                        _netWorthText.Text = string.Format(CultureInfo.InvariantCulture, "{0:0.00} Div", div);
-                        _divPerHourText.Text = string.Format(CultureInfo.InvariantCulture, "{0:+0.00;-0.00;0.00} Div/h", dph);
-                        if (takeSnapshot) _zoneStatusText.Text = "✓ 창고 스냅샷 갱신됨 (" + DateTime.Now.ToString("HH:mm:ss") + ")";
-                    });
-                }
-                catch { }
-            });
         }
     }
 }

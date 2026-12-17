@@ -47,7 +47,7 @@ $batContent = "@echo off`r`nstart `"`" `"%~dp0ExilePulse.exe`"`r`n"
 
 $readmeKo = @"
 ============================================================
-  ExilePulse v1.0.0 — Path of Exile 2 초경량 인게임 오버레이
+  ExilePulse v1.0.1 — Path of Exile 2 초경량 인게임 오버레이
 ============================================================
 
 [실행 방법]
@@ -73,7 +73,7 @@ $readmeKo = @"
 - Ctrl + Shift + Space : 상단 통합 미니 툴바 숨김/표시
 - Ctrl + Shift + G     : 액트 1~6 가이드 HUD (클릭 통과 잠금 지원)
 - Ctrl + Shift + T     : 거래 귓속말 도우미 + 보관함 위치 하이라이트
-- Ctrl + Shift + S     : 파밍 세션 · Div/h 타이머 HUD
+- Ctrl + Shift + S     : 파밍 세션 · 맵 타이머 HUD
 - Ctrl + Shift + C     : 글로벌 유배자 수다방 HUD
 - Ctrl + Shift + H     : PoE2 전직/룬/영구보너스 치트시트 HUD
 - Ctrl + Shift + N     : 스티커 메모 토글

@@ -124,7 +124,7 @@ namespace ExilePulse
             _tradeBtn = MakeDockBtn("거래", "#172538", "#67D3F5", "거래 귓속말 도우미 + 창고 위치 표시 (Ctrl+Shift+T)", _onTrade);
             _buttonsHost.Children.Add(_tradeBtn);
 
-            _buttonsHost.Children.Add(MakeDockBtn("파밍", "#172B23", "#7AE8A8", "파밍 세션 · Div/h 타이머 HUD (Ctrl+Shift+S)", _onSession));
+            _buttonsHost.Children.Add(MakeDockBtn("파밍", "#172B23", "#7AE8A8", "파밍 세션 · 맵 타이머 HUD (Ctrl+Shift+S)", _onSession));
             _buttonsHost.Children.Add(MakeDockBtn("메모", "#262318", "#E9D07A", "인게임 스티커 메모 (Shift+Space / Ctrl+Shift+N)", _onNote));
             _buttonsHost.Children.Add(MakeDockBtn("수다", "#2B2216", "#F3CF82", "글로벌 유배자 수다방 (Ctrl+Shift+C)", _onChat));
             _buttonsHost.Children.Add(MakeDockBtn("치트", "#242136", "#D2B8FF", "전직·룬·영구보너스 치트시트 (Ctrl+Shift+H)", _onCheat));

@@ -91,13 +91,15 @@ namespace ExilePulse
             }
         }
 
+        private const string DefaultPublicWebUrl = "https://sinja15995478-bot.github.io/mapoe2/web";
+
         private static string GetPreferredWebBaseUrl()
         {
             if (_repo != null && _repo.Manifest != null && !string.IsNullOrWhiteSpace(_repo.Manifest.publicWebUrl))
             {
                 return _repo.Manifest.publicWebUrl.Trim().TrimEnd('/');
             }
-            return _server != null ? _server.BaseUrl : ("http://127.0.0.1:" + LocalBridgeServer.DefaultPort);
+            return DefaultPublicWebUrl;
         }
 
         private static OverlayWindow GetOverlay()
@@ -232,7 +234,7 @@ namespace ExilePulse
                     {
                         if (string.IsNullOrEmpty(protocolUri))
                         {
-                            try { Process.Start(new ProcessStartInfo("http://127.0.0.1:" + LocalBridgeServer.DefaultPort) { UseShellExecute = true }); } catch { }
+                            try { Process.Start(new ProcessStartInfo(DefaultPublicWebUrl) { UseShellExecute = true }); } catch { }
                         }
                     }
                     return 0;
@@ -549,7 +551,7 @@ namespace ExilePulse
 
             ContextMenuStrip menu = new ContextMenuStrip();
 
-            ToolStripMenuItem openWebItem = new ToolStripMenuItem("웹 대시보드 열기 (F9 · 창고 가치 · 상세 시세)");
+            ToolStripMenuItem openWebItem = new ToolStripMenuItem("웹 대시보드 열기 (F9 · 상세 시세 · 액트 · 지도)");
             openWebItem.Click += delegate { OpenWebDashboard(); };
             menu.Items.Add(openWebItem);
 
@@ -625,7 +627,7 @@ namespace ExilePulse
             tradeHudItem.Click += delegate { app.Dispatcher.BeginInvoke((Action)delegate { ToggleWindow(GetTradeHud()); }); };
             menu.Items.Add(tradeHudItem);
 
-            ToolStripMenuItem sessionHudItem = new ToolStripMenuItem("파밍 세션 · Div/h HUD 토글 (Ctrl+Shift+S)");
+            ToolStripMenuItem sessionHudItem = new ToolStripMenuItem("파밍 세션 · 맵 타이머 HUD 토글 (Ctrl+Shift+S)");
             sessionHudItem.Click += delegate { app.Dispatcher.BeginInvoke((Action)delegate { ToggleSessionHudSmart(); }); };
             menu.Items.Add(sessionHudItem);
 

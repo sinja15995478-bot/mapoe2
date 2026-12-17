@@ -1,12 +1,14 @@
 {
   "appName": "ExilePulse",
   "game": "Path of Exile 2",
-  "dataVersion": "0.7.0-20261218",
+  "dataVersion": "1.0.1-20261218",
   "league": "Conquerors of Wraeclast",
   "tradeRealm": "poe2",
   "oauthClientId": "",
   "oauthScopes": "account:profile account:stashes",
   "remoteBaseUrl": "https://sinja15995478-bot.github.io/mapoe2/data",
+  "publicWebUrl": "https://sinja15995478-bot.github.io/mapoe2/web",
+  "downloadUrl": "https://github.com/sinja15995478-bot/mapoe2/releases/latest/download/ExilePulse_Windows.zip",
   "chatServerUrl": "https://exilepulse-lounge-chat.parklab.workers.dev",
   "allowedOrigins": [
     "http://127.0.0.1:48290",
@@ -14,12 +16,12 @@
     "https://sinja15995478-bot.github.io"
   ],
   "chatNotice": "자유 수다 공간입니다. 여기서 버스·대리·거래 구인 시 발생하는 사기 피해에 대해 일절 보장하지 않습니다.",
-  "updatedAt": "2026-12-18T03:29:50+09:00",
+  "updatedAt": "2026-12-18T04:26:00+09:00",
   "patchNotes": [
-    "v0.7.0: GitHub Actions 6시간 주기 poe.ninja 자동 시세 동기화 추가",
-    "무설치 항상 위(PiP) 오버레이 1클릭 클립보드 붙여넣기·수치 프리셋·~b/o 복사·크기 프리셋(소/중/대)",
-    "액트 1~6 전체 가이드(패시브 24P · 영구 정신력 100) 및 치트시트 완성",
-    "한/영 공식 Trade API Stat ID 매핑 및 창고 스냅샷 영구 저장 + 폴더/하위탭 지원"
+    "v1.0.1: 인게임 HUD [웹 ↗] 및 [웹 상세 분석 ↗]이 모든 사용자에게 배포 웹사이트(GitHub Pages)로 즉시 연결되도록 수정",
+    "웹·exe 메뉴에서 미검증 창고 자산 항목 제거 및 파밍 세션 HUD를 실측 맵 타이머·시간당 맵 페이스 중심으로 개편",
+    "한국 공식 거래소(poe.kakaogames.com) 실시간 Trade2 API 자동 조회·중앙값 계산·고급 복사(Ctrl+Alt+C) 완벽 지원",
+    "빠른 인스펙트(Alt+Q) · 창고 정규식(Alt+Shift+F) · 은신처(F5) · 거래 위치 표시 · 액트 클릭 통과 HUD · 글로벌 수다방"
   ],
   "files": {
     "currencies": "currencies.json",
@@ -28,6 +30,7 @@
     "acts": "acts_poe2.json",
     "waystones": "waystone_mods.json",
     "cheatsheet": "cheatsheet_poe2.json",
-    "samples": "sample_items.json"
+    "samples": "sample_items.json",
+    "overlayPresets": "overlay_presets.json"
   }
 }
