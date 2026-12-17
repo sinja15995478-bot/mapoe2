@@ -473,7 +473,12 @@
           </div>
 
           <div class="info-card">
-            <h3>인게임 HUD 원클릭 제어 &amp; 단축키</h3>
+            <h3>무설치 웹 오버레이 (항상 위) &amp; PC 동반 HUD</h3>
+            <div style="margin-bottom:10px">
+              <button type="button" class="btn btn-gold" style="width:100%" onclick="window.ExileWebHud && window.ExileWebHud.openAlwaysOnTopPip('act')">
+                📌 프로그램 설치 없이 게임 위 '항상 위' 미니 오버레이 띄우기 (Chrome/Edge)
+              </button>
+            </div>
             <div class="hud-launcher-grid">
               <button class="btn btn-secondary" data-hud="toolbar">통합 미니 툴바 <kbd>Ctrl+Shift+Space</kbd></button>
               <button class="btn btn-secondary" data-hud="price">시세 · 티어 오버레이 <kbd>Ctrl+D</kbd></button>
@@ -536,5 +541,6 @@
   <script src="parser.js"></script>
   <script src="pricing.js"></script>
   <script src="app.js"></script>
+  <script src="floating-hud.js"></script>
 </body>
 </html>

@@ -37,6 +37,8 @@
     chatWs: null
   };
 
+  window.__EXILE_SHARED__ = state;
+
   async function fetchJson(url) {
     const res = await fetch(url, { cache: 'no-store' });
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
@@ -1784,6 +1786,11 @@
         renderChatMessages(true);
         if (state.chatBroadcast) state.chatBroadcast.postMessage({ type: 'msg', message: localMsg });
       }
+    };
+
+    state.sendLoungeMessage = async (customText) => {
+      msgEl.value = customText;
+      await doSend(false);
     };
 
     document.getElementById('btnChatSend').addEventListener('click', () => doSend(false));
