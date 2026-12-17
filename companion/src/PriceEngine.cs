@@ -223,43 +223,56 @@ namespace ExilePulse
             try
             {
                 ServicePointManager.SecurityProtocol = (SecurityProtocolType)3072;
-                HttpWebRequest req = (HttpWebRequest)WebRequest.Create("https://www.pathofexile.com/api/trade2/data/stats");
-                req.Method = "GET";
-                req.UserAgent = AppInfo.UserAgent;
-                req.Timeout = 5000;
-
-                string raw;
-                using (HttpWebResponse resp = (HttpWebResponse)req.GetResponse())
-                using (StreamReader sr = new StreamReader(resp.GetResponseStream(), Encoding.UTF8))
-                {
-                    raw = sr.ReadToEnd();
-                }
-
                 JavaScriptSerializer js = new JavaScriptSerializer();
-                js.MaxJsonLength = 20 * 1024 * 1024;
-                Dictionary<string, object> root = js.Deserialize<Dictionary<string, object>>(raw);
-                object[] groups = root != null && root.ContainsKey("result") ? root["result"] as object[] : null;
+                js.MaxJsonLength = 24 * 1024 * 1024;
                 Dictionary<string, string> loaded = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
 
-                if (groups != null)
+                // Load both English and Korean official PoE2 Trade API stat templates
+                string[] statEndpoints = new string[]
                 {
-                    foreach (object gObj in groups)
+                    "https://www.pathofexile.com/api/trade2/data/stats",
+                    "https://ko.pathofexile.com/api/trade2/data/stats"
+                };
+
+                foreach (string ep in statEndpoints)
+                {
+                    try
                     {
-                        Dictionary<string, object> grp = gObj as Dictionary<string, object>;
-                        object[] entries = grp != null && grp.ContainsKey("entries") ? grp["entries"] as object[] : null;
-                        if (entries == null) continue;
-                        foreach (object eObj in entries)
+                        HttpWebRequest req = (HttpWebRequest)WebRequest.Create(ep);
+                        req.Method = "GET";
+                        req.UserAgent = AppInfo.UserAgent;
+                        req.Timeout = 5000;
+
+                        string raw;
+                        using (HttpWebResponse resp = (HttpWebResponse)req.GetResponse())
+                        using (StreamReader sr = new StreamReader(resp.GetResponseStream(), Encoding.UTF8))
                         {
-                            Dictionary<string, object> entry = eObj as Dictionary<string, object>;
-                            if (entry == null || !entry.ContainsKey("id") || !entry.ContainsKey("text")) continue;
-                            string id = Convert.ToString(entry["id"]);
-                            string text = Convert.ToString(entry["text"]);
-                            if (!string.IsNullOrEmpty(id) && !string.IsNullOrEmpty(text) && !loaded.ContainsKey(text))
+                            raw = sr.ReadToEnd();
+                        }
+
+                        Dictionary<string, object> root = js.Deserialize<Dictionary<string, object>>(raw);
+                        object[] groups = root != null && root.ContainsKey("result") ? root["result"] as object[] : null;
+                        if (groups == null) continue;
+
+                        foreach (object gObj in groups)
+                        {
+                            Dictionary<string, object> grp = gObj as Dictionary<string, object>;
+                            object[] entries = grp != null && grp.ContainsKey("entries") ? grp["entries"] as object[] : null;
+                            if (entries == null) continue;
+                            foreach (object eObj in entries)
                             {
-                                loaded[text] = id;
+                                Dictionary<string, object> entry = eObj as Dictionary<string, object>;
+                                if (entry == null || !entry.ContainsKey("id") || !entry.ContainsKey("text")) continue;
+                                string id = Convert.ToString(entry["id"]);
+                                string text = Convert.ToString(entry["text"]);
+                                if (!string.IsNullOrEmpty(id) && !string.IsNullOrEmpty(text) && !loaded.ContainsKey(text))
+                                {
+                                    loaded[text] = id;
+                                }
                             }
                         }
                     }
+                    catch { }
                 }
 
                 lock (_statsLock)

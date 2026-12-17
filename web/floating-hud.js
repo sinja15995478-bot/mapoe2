@@ -1,19 +1,23 @@
 /**
  * ExilePulse Zero-Install Web Floating EP Dock + Document Picture-in-Picture Always-on-Top Overlay
  * - Works on ANY shared web URL (GitHub Pages / Cloudflare Pages) with ZERO .exe installation!
- * - Renders the signature floating EP mini-toolbar right in the web app.
- * - On Chrome/Edge 116+, clicking "📌 게임 위 고정" pops out a REAL Always-on-Top mini-window
- *   (Document Picture-in-Picture API) that floats above PoE2 (Windowed Fullscreen) with live
- *   Act Guide, Cheat Sheet, Real-Time Lounge Chat, and Ctrl+V Price/Waystone Quick Checker!
+ * - On Chrome/Edge 116+, clicking "📌 항상 위" pops out a REAL Always-on-Top mini-window
+ *   that floats above PoE2 (Windowed Fullscreen) with:
+ *   • 1-click clipboard paste (📋 붙여넣기) + roll presets (-15% / 현재 / +10%) + ~b/o price copy
+ *   • Waystone instant danger checker
+ *   • Acts 1~6 mini-guide with permanent-bonus filter & synced completion checkboxes
+ *   • PoE2 quick cheat sheet (Sekhemas / Chaos / Runes / Perm Bonuses)
+ *   • Live global Lounge Chat synced via WebSocket
+ *   • Window size presets (소 / 중 / 대)
  */
 (function () {
   let pipWindow = null;
   let activePanel = null;
   let actIndex = 0;
+  let actPermOnly = false;
   let cheatIndex = 0;
 
   function getAppData() {
-    // Pull live loaded JSON data from global bridge or fetch fallback
     return window.__EXILE_SHARED__ || null;
   }
 
@@ -23,6 +27,14 @@
       .replace(/</g, '&lt;')
       .replace(/>/g, '&gt;')
       .replace(/"/g, '&quot;');
+  }
+
+  function formatBpoTag(evalRes) {
+    if (!evalRes || !evalRes.formatted) return '~b/o 1 exalted';
+    if (evalRes.formatted.unit === 'divine') {
+      return `~b/o ${evalRes.formatted.value} divine`;
+    }
+    return `~b/o ${Math.max(1, Math.round(evalRes.estimatedEx))} exalted`;
   }
 
   function mountWebDock() {
@@ -45,7 +57,6 @@
     `;
     document.body.appendChild(dock);
 
-    // Floating in-page mini panel (works on every browser & mobile!)
     const panel = document.createElement('div');
     panel.id = 'webMiniHudPanel';
     panel.className = 'web-mini-hud hidden';
@@ -139,23 +150,35 @@
     if (titleEl) titleEl.textContent = titles[mode] || 'ExilePulse 미니 HUD';
 
     if (mode === 'act') {
-      const steps = (shared && shared.actsData && shared.actsData.acts)
+      const allSteps = (shared && shared.actsData && shared.actsData.acts)
         ? shared.actsData.acts.flatMap((a) => a.steps.map((s) => ({ ...s, actTitle: a.title })))
         : [];
+      const steps = actPermOnly ? allSteps.filter((s) => s.isPermanent) : allSteps;
       if (!steps.length) {
         container.innerHTML = '<div class="muted small">액트 데이터를 불러오는 중...</div>';
         return;
       }
-      const s = steps[((actIndex % steps.length) + steps.length) % steps.length];
+      const safeIdx = ((actIndex % steps.length) + steps.length) % steps.length;
+      const s = steps[safeIdx];
+      const isDone = shared && shared.completedSteps && shared.completedSteps.has(s.id);
+
       container.innerHTML = `
         <div class="wmh-row-between">
-          <strong style="color:#f3cf82;font-size:12px">${esc(s.actTitle)} (${((actIndex % steps.length) + steps.length) % steps.length + 1}/${steps.length})</strong>
+          <strong style="color:#f3cf82;font-size:12px">${esc(s.actTitle)} (${safeIdx + 1}/${steps.length})</strong>
           <div style="display:flex;gap:4px">
-            <button type="button" class="wmh-mini-btn" id="hudActPrev">◀ 이전</button>
-            <button type="button" class="wmh-mini-btn" id="hudActNext">다음 ▶</button>
+            <button type="button" class="wmh-mini-btn" id="hudActPrev">◀</button>
+            <button type="button" class="wmh-mini-btn" id="hudActNext">▶</button>
           </div>
         </div>
-        <div style="margin:8px 0 4px;font-size:14px;font-weight:800;color:#fff">
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;margin:6px 0">
+          <label style="display:inline-flex;align-items:center;gap:5px;font-size:11px;color:#96a0b5;cursor:pointer">
+            <input type="checkbox" id="hudActPermFilter" ${actPermOnly ? 'checked' : ''} /> 영구 보너스만
+          </label>
+          <button type="button" class="wmh-mini-btn ${isDone ? 'active' : ''}" id="hudActToggleDone">
+            ${isDone ? '✓ 완료됨' : '완료 체크'}
+          </button>
+        </div>
+        <div style="margin:6px 0 4px;font-size:14px;font-weight:800;color:#fff">
           ${esc(s.zoneKo)} <span style="font-size:11.5px;color:#96a0b5;font-weight:400">(${esc(s.zoneEn)})</span>
           ${s.permanentBonus ? `<span class="wmh-badge-green">${esc(s.permanentBonus)}</span>` : ''}
         </div>
@@ -169,6 +192,22 @@
       container.querySelector('#hudActNext').addEventListener('click', () => {
         actIndex++;
         renderPanelInto(container, titleEl, 'act', targetDoc);
+      });
+      container.querySelector('#hudActPermFilter').addEventListener('change', (e) => {
+        actPermOnly = e.target.checked;
+        actIndex = 0;
+        renderPanelInto(container, titleEl, 'act', targetDoc);
+      });
+      container.querySelector('#hudActToggleDone').addEventListener('click', () => {
+        if (shared && shared.completedSteps) {
+          if (shared.completedSteps.has(s.id)) shared.completedSteps.delete(s.id);
+          else {
+            shared.completedSteps.add(s.id);
+            actIndex++;
+          }
+          localStorage.setItem('exilepulse_act_done', JSON.stringify(Array.from(shared.completedSteps)));
+          renderPanelInto(container, titleEl, 'act', targetDoc);
+        }
       });
       return;
     }
@@ -209,9 +248,15 @@
         : null;
 
       container.innerHTML = `
-        <textarea id="hudQuickInput" rows="3" class="wmh-textarea" placeholder="${isWs ? '게임에서 경로석 Ctrl+C → 여기에 Ctrl+V' : '게임에서 아이템 Ctrl+C → 여기에 Ctrl+V'}">${esc(defaultSample ? defaultSample.text : '')}</textarea>
-        <div style="display:flex;gap:6px;margin:6px 0">
-          <button type="button" class="wmh-mini-btn active" id="hudRunAnalyze">즉시 분석</button>
+        <textarea id="hudQuickInput" rows="3" class="wmh-textarea" placeholder="${isWs ? '게임에서 경로석 Ctrl+C → 아래 붙여넣기 클릭' : '게임에서 아이템 Ctrl+C → 아래 붙여넣기 클릭'}">${esc(defaultSample ? defaultSample.text : '')}</textarea>
+        <div style="display:flex;gap:5px;flex-wrap:wrap;margin:6px 0">
+          <button type="button" class="wmh-mini-btn active" id="hudClipPaste">📋 클립보드 붙여넣기</button>
+          <button type="button" class="wmh-mini-btn" id="hudRunAnalyze">분석</button>
+          ${!isWs ? `
+            <button type="button" class="wmh-mini-btn" data-roll="0.85">-15%</button>
+            <button type="button" class="wmh-mini-btn" data-roll="1.0">현재</button>
+            <button type="button" class="wmh-mini-btn" data-roll="1.1">+10%</button>
+          ` : ''}
           <button type="button" class="wmh-mini-btn" id="hudClearAnalyze">지우기</button>
         </div>
         <div id="hudQuickResult" class="wmh-result-box"></div>
@@ -219,6 +264,7 @@
 
       const inputEl = container.querySelector('#hudQuickInput');
       const resBox = container.querySelector('#hudQuickResult');
+      let rollScale = 1.0;
 
       const run = () => {
         const txt = inputEl.value.trim();
@@ -241,22 +287,61 @@
             </div>
           `).join('');
         } else {
+          if (rollScale !== 1.0) {
+            parsed.mods.forEach((m) => {
+              if (m.hasNumericValue) m.minValue = Math.max(0.5, Math.round(m.originalValue * rollScale * 10) / 10);
+            });
+          }
           const ev = window.ExilePricing.evaluateItem(parsed, shared.currencies);
+          const bpo = formatBpoTag(ev);
           resBox.innerHTML = `
-            <div style="display:flex;justify-content:space-between;align-items:baseline;margin-bottom:4px">
-              <strong style="color:#f3cf82;font-size:18px">${esc(ev.formatted.primary)}</strong>
-              <span style="color:#67d3f5;font-size:11.5px">${esc(ev.formatted.secondary)}</span>
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;margin-bottom:4px">
+              <div>
+                <strong style="color:#f3cf82;font-size:18px">${esc(ev.formatted.primary)}</strong>
+                <span style="color:#67d3f5;font-size:11.5px;margin-left:6px">${esc(ev.formatted.secondary)}</span>
+              </div>
+              <button type="button" class="wmh-mini-btn" id="hudCopyBpo" title="판매 탭 가격 태그 복사">${esc(bpo)} 복사</button>
             </div>
-            <div style="font-size:11.5px;color:#7ae8a8;margin-bottom:5px">${esc(parsed.name)} · 접두 ${parsed.prefixCount}/3 · 접미 ${parsed.suffixCount}/3</div>
+            <div style="font-size:11.5px;color:#7ae8a8;margin-bottom:4px">${esc(parsed.name)} · 접두 ${parsed.prefixCount}/3 · 접미 ${parsed.suffixCount}/3</div>
             <div style="font-size:11px;color:#96a0b5;margin-bottom:5px">${esc(parsed.craftingHint || '')}</div>
             ${parsed.mods.map((m) => `<div style="font-size:11.5px;color:#e6ecf7;margin-top:2px">• [${esc(m.tierLabel || '옵션')}] ${esc(m.text)}</div>`).join('')}
           `;
+          const copyBtn = resBox.querySelector('#hudCopyBpo');
+          if (copyBtn) {
+            copyBtn.addEventListener('click', async () => {
+              try {
+                await (targetDoc.defaultView || window).navigator.clipboard.writeText(bpo);
+                copyBtn.textContent = '✓ 복사됨!';
+              } catch (_) {}
+            });
+          }
         }
       };
 
+      container.querySelector('#hudClipPaste').addEventListener('click', async () => {
+        try {
+          const clip = await (targetDoc.defaultView || window).navigator.clipboard.readText();
+          if (clip) {
+            inputEl.value = clip;
+            rollScale = 1.0;
+            run();
+          }
+        } catch (_) {
+          inputEl.focus();
+          resBox.innerHTML = '<div class="muted small">브라우저 권한 제한 시 입력창에서 직접 Ctrl+V 해주세요.</div>';
+        }
+      });
+
+      container.querySelectorAll('button[data-roll]').forEach((rb) => {
+        rb.addEventListener('click', () => {
+          rollScale = Number(rb.getAttribute('data-roll')) || 1.0;
+          run();
+        });
+      });
+
       container.querySelector('#hudRunAnalyze').addEventListener('click', run);
       container.querySelector('#hudClearAnalyze').addEventListener('click', () => { inputEl.value = ''; resBox.innerHTML = ''; });
-      inputEl.addEventListener('paste', () => setTimeout(run, 30));
+      inputEl.addEventListener('paste', () => setTimeout(() => { rollScale = 1.0; run(); }, 30));
       run();
       return;
     }
@@ -266,7 +351,7 @@
       container.innerHTML = `
         <div style="font-size:10.5px;color:#f3cf82;margin-bottom:5px">⚠ 자유 수다방 (버스·대리·거래 사기 미보장)</div>
         <div id="hudChatFeed" class="wmh-chat-feed">
-          ${msgs.slice(-15).map((m) => `
+          ${msgs.slice(-18).map((m) => `
             <div style="margin-bottom:3px">
               <span style="color:#6b7790;font-size:10.5px">[${esc(m.sentAt || '')}]</span>
               <strong style="color:${m.isSystem ? '#f3cf82' : '#67d3f5'}">${esc(m.nickname)}:</strong>
@@ -310,19 +395,21 @@
       }
 
       pipWindow = await window.documentPictureInPicture.requestWindow({
-        width: 430,
-        height: 360
+        width: 440,
+        height: 380
       });
 
       const doc = pipWindow.document;
       doc.title = 'ExilePulse Always-on-Top Overlay';
       const style = doc.createElement('style');
       style.textContent = `
+        :root { color-scheme: dark; }
         * { box-sizing: border-box; }
         body { margin: 0; background: #0e121b; color: #eef1f7; font-family: "Malgun Gothic", "Segoe UI", sans-serif; font-size: 12.5px; }
-        .pip-bar { display: flex; align-items: center; gap: 4px; padding: 7px 8px; background: #151b29; border-bottom: 1px solid rgba(223,184,107,0.45); flex-wrap: wrap; }
-        .pip-logo { background: #dfb86b; color: #101218; font-weight: 800; font-size: 11px; padding: 2px 7px; border-radius: 99px; margin-right: 4px; }
-        .wmh-mini-btn { padding: 4px 8px; border-radius: 6px; border: 1px solid #33405c; background: #1c2436; color: #d6ddea; font-size: 11px; font-weight: 600; cursor: pointer; }
+        .pip-bar { display: flex; align-items: center; justify-content: space-between; gap: 4px; padding: 6px 8px; background: #151b29; border-bottom: 1px solid rgba(223,184,107,0.45); flex-wrap: wrap; }
+        .pip-left, .pip-right { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; }
+        .pip-logo { background: #dfb86b; color: #101218; font-weight: 800; font-size: 11px; padding: 2px 7px; border-radius: 99px; margin-right: 2px; }
+        .wmh-mini-btn { padding: 3px 7px; border-radius: 6px; border: 1px solid #33405c; background: #1c2436; color: #d6ddea; font-size: 11px; font-weight: 600; cursor: pointer; }
         .wmh-mini-btn.active, .wmh-mini-btn:hover { border-color: #dfb86b; color: #f3cf82; background: rgba(223,184,107,0.16); }
         .pip-content { padding: 10px 11px; overflow-y: auto; height: calc(100vh - 44px); }
         .wmh-row-between { display: flex; justify-content: space-between; align-items: center; gap: 6px; }
@@ -333,7 +420,7 @@
         .wmh-cheat-tag { font-weight: 700; font-size: 10.5px; color: #f3cf82; margin-bottom: 2px; }
         .wmh-textarea { width: 100%; background: #0a0d14; color: #eef1f7; border: 1px solid #2e3a54; border-radius: 6px; padding: 7px; font-size: 11.5px; font-family: Consolas, "Malgun Gothic", monospace; }
         .wmh-input { flex: 1; background: #0a0d14; color: #eef1f7; border: 1px solid #2e3a54; border-radius: 6px; padding: 5px 8px; font-size: 12px; }
-        .wmh-chat-feed { height: 210px; overflow-y: auto; background: #0a0d14; border: 1px solid #242d40; border-radius: 6px; padding: 7px; font-size: 11.5px; }
+        .wmh-chat-feed { height: 220px; overflow-y: auto; background: #0a0d14; border: 1px solid #242d40; border-radius: 6px; padding: 7px; font-size: 11.5px; }
         .wmh-verdict { padding: 6px 8px; border-radius: 6px; font-weight: 700; font-size: 12px; margin-bottom: 5px; }
         .wmh-verdict.fatal { background: rgba(241,106,115,0.2); border: 1px solid #f16a73; color: #ff8e96; }
         .wmh-verdict.warn { background: rgba(223,184,107,0.2); border: 1px solid #dfb86b; color: #f3cf82; }
@@ -345,12 +432,19 @@
       let curPipMode = initialMode || 'act';
       doc.body.innerHTML = `
         <div class="pip-bar">
-          <span class="pip-logo">EP</span>
-          <button type="button" class="wmh-mini-btn" data-pm="price">시세</button>
-          <button type="button" class="wmh-mini-btn" data-pm="waystone">지도체크</button>
-          <button type="button" class="wmh-mini-btn" data-pm="act">액트</button>
-          <button type="button" class="wmh-mini-btn" data-pm="chat">수다방</button>
-          <button type="button" class="wmh-mini-btn" data-pm="cheat">치트시트</button>
+          <div class="pip-left">
+            <span class="pip-logo">EP</span>
+            <button type="button" class="wmh-mini-btn" data-pm="price">시세</button>
+            <button type="button" class="wmh-mini-btn" data-pm="waystone">지도</button>
+            <button type="button" class="wmh-mini-btn" data-pm="act">액트</button>
+            <button type="button" class="wmh-mini-btn" data-pm="chat">수다방</button>
+            <button type="button" class="wmh-mini-btn" data-pm="cheat">치트</button>
+          </div>
+          <div class="pip-right">
+            <button type="button" class="wmh-mini-btn" data-sz="340,290" title="작게">소</button>
+            <button type="button" class="wmh-mini-btn" data-sz="440,380" title="보통">중</button>
+            <button type="button" class="wmh-mini-btn" data-sz="540,480" title="크게">대</button>
+          </div>
         </div>
         <div id="pipContent" class="pip-content"></div>
       `;
@@ -366,9 +460,15 @@
         b.addEventListener('click', () => switchPip(b.getAttribute('data-pm')));
       });
 
+      doc.querySelectorAll('button[data-sz]').forEach((b) => {
+        b.addEventListener('click', () => {
+          const [w, h] = b.getAttribute('data-sz').split(',').map(Number);
+          try { pipWindow.resizeTo(w, h); } catch (_) {}
+        });
+      });
+
       switchPip(curPipMode);
 
-      // Keep chat inside PiP refreshed when main page receives new messages
       const refreshTimer = pipWindow.setInterval(() => {
         if (curPipMode === 'chat') {
           const inp = doc.getElementById('hudChatInput');

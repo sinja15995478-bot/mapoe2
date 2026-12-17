@@ -79,6 +79,7 @@ namespace ExilePulse
         private DemoStashFile _demoStash;
         private readonly List<StashSnapshot> _snapshots = new List<StashSnapshot>();
         private int _farmRunCounter;
+        private string HistoryPath { get { return Path.Combine(_repo.DataDir, "stash_history.json"); } }
 
         public StashOAuthService(DataRepository repo, int port)
         {
@@ -123,6 +124,16 @@ namespace ExilePulse
                     _demoStash = js.Deserialize<DemoStashFile>(File.ReadAllText(demoPath, Encoding.UTF8));
                 }
                 if (_demoStash == null) _demoStash = new DemoStashFile();
+
+                if (_snapshots.Count == 0 && File.Exists(HistoryPath))
+                {
+                    try
+                    {
+                        List<StashSnapshot> saved = js.Deserialize<List<StashSnapshot>>(File.ReadAllText(HistoryPath, Encoding.UTF8));
+                        if (saved != null && saved.Count > 0) _snapshots.AddRange(saved);
+                    }
+                    catch { }
+                }
 
                 if (_snapshots.Count == 0)
                 {
@@ -408,26 +419,39 @@ namespace ExilePulse
             object[] stashes = root != null && root.ContainsKey("stashes") ? root["stashes"] as object[] : null;
 
             List<StashTabData> result = new List<StashTabData>();
-            if (stashes != null)
-            {
-                foreach (object sObj in stashes)
-                {
-                    Dictionary<string, object> s = sObj as Dictionary<string, object>;
-                    if (s == null) continue;
-                    StashTabData td = new StashTabData();
-                    td.id = s.ContainsKey("id") ? Convert.ToString(s["id"]) : "";
-                    td.name = s.ContainsKey("name") ? Convert.ToString(s["name"]) : "Tab";
-                    td.type = s.ContainsKey("type") ? Convert.ToString(s["type"]) : "NormalStash";
-                    td.color = "#d4a853";
-                    if (s.ContainsKey("metadata"))
-                    {
-                        Dictionary<string, object> md = s["metadata"] as Dictionary<string, object>;
-                        if (md != null && md.ContainsKey("colour")) td.color = "#" + Convert.ToString(md["colour"]);
-                    }
-                    result.Add(td);
-                }
-            }
+            CollectStashTabsRecursive(stashes, "", result);
             return result;
+        }
+
+        private static void CollectStashTabsRecursive(object[] stashes, string folderPrefix, List<StashTabData> target)
+        {
+            if (stashes == null) return;
+            foreach (object sObj in stashes)
+            {
+                Dictionary<string, object> s = sObj as Dictionary<string, object>;
+                if (s == null) continue;
+                string name = s.ContainsKey("name") ? Convert.ToString(s["name"]) : "Tab";
+                string displayName = string.IsNullOrEmpty(folderPrefix) ? name : (folderPrefix + " / " + name);
+                string type = s.ContainsKey("type") ? Convert.ToString(s["type"]) : "NormalStash";
+
+                if (s.ContainsKey("children") && s["children"] is object[])
+                {
+                    CollectStashTabsRecursive((object[])s["children"], displayName, target);
+                    continue;
+                }
+
+                StashTabData td = new StashTabData();
+                td.id = s.ContainsKey("id") ? Convert.ToString(s["id"]) : "";
+                td.name = displayName;
+                td.type = type;
+                td.color = "#d4a853";
+                if (s.ContainsKey("metadata"))
+                {
+                    Dictionary<string, object> md = s["metadata"] as Dictionary<string, object>;
+                    if (md != null && md.ContainsKey("colour")) td.color = "#" + Convert.ToString(md["colour"]);
+                }
+                target.Add(td);
+            }
         }
 
         private List<StashItemRaw> FetchLiveTabItems(string league, string stashId)
@@ -537,7 +561,8 @@ namespace ExilePulse
                     if (want != null && !want.Contains(t.id)) continue;
                     t.items = FetchLiveTabItems(league, t.id);
                     sourceTabs.Add(t);
-                    if (sourceTabs.Count >= 6) break; // Respect GGG rate limits
+                    if (sourceTabs.Count >= 18) break; // Polite cap + spacing for GGG rate limits
+                    System.Threading.Thread.Sleep(200);
                 }
             }
             else
@@ -670,8 +695,19 @@ namespace ExilePulse
                     note = string.IsNullOrEmpty(note) ? "수동 스냅샷" : note
                 });
                 if (_snapshots.Count > 24) _snapshots.RemoveAt(0);
+                SaveSnapshotsLocked();
                 return EvaluateInternal(league, tabIds, minExValue, null);
             }
+        }
+
+        private void SaveSnapshotsLocked()
+        {
+            try
+            {
+                JavaScriptSerializer js = new JavaScriptSerializer();
+                File.WriteAllText(HistoryPath, js.Serialize(_snapshots), Encoding.UTF8);
+            }
+            catch { }
         }
 
         public Dictionary<string, object> SimulateDemoFarmRun(string league, List<string> tabIds, double minExValue)
@@ -708,6 +744,7 @@ namespace ExilePulse
                     note = "T15 맵 #" + _farmRunCounter + " 완료"
                 });
                 if (_snapshots.Count > 24) _snapshots.RemoveAt(0);
+                SaveSnapshotsLocked();
 
                 Dictionary<string, object> updated = EvaluateInternal(league, tabIds, minExValue, null);
                 updated["recentDrops"] = lootLog;

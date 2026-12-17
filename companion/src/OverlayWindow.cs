@@ -38,6 +38,8 @@ namespace ExilePulse
         private TextBlock _priceSubText;
         private TextBlock _priceRangeText;
         private TextBlock _confidenceText;
+        private Button _copyBpoButton;
+        private string _lastBpoTag = "~b/o 1 exalted";
 
         private WrapPanel _presetPanel;
         private StackPanel _modsContainer;
@@ -279,8 +281,18 @@ namespace ExilePulse
 
             StackPanel confBox = new StackPanel { VerticalAlignment = VerticalAlignment.Center, HorizontalAlignment = HorizontalAlignment.Right };
             confBox.Children.Add(new TextBlock { Text = "신뢰도", Foreground = BrushFromHex("#96A0B5"), FontSize = 10.5, HorizontalAlignment = HorizontalAlignment.Right });
-            _confidenceText = new TextBlock { Text = "--%", Foreground = BrushFromHex("#58D68D"), FontSize = 15.5, FontWeight = FontWeights.Bold, HorizontalAlignment = HorizontalAlignment.Right };
+            _confidenceText = new TextBlock { Text = "--%", Foreground = BrushFromHex("#58D68D"), FontSize = 15, FontWeight = FontWeights.Bold, HorizontalAlignment = HorizontalAlignment.Right };
             confBox.Children.Add(_confidenceText);
+            _copyBpoButton = MakeMiniButton("~b/o 복사", "#242D42", "#F3CF82");
+            _copyBpoButton.Margin = new Thickness(0, 4, 0, 0);
+            _copyBpoButton.ToolTip = "판매 탭 등록용 ~b/o 가격 태그 복사";
+            _copyBpoButton.Click += delegate
+            {
+                try { Clipboard.SetText(_lastBpoTag); } catch { }
+                _footerStatusText.Text = "✓ 판매 가격 태그 복사됨 → " + _lastBpoTag;
+                _footerStatusText.Foreground = BrushFromHex("#7AE8A8");
+            };
+            confBox.Children.Add(_copyBpoButton);
             Grid.SetColumn(confBox, 1);
             priceGrid.Children.Add(confBox);
 
@@ -980,6 +992,15 @@ namespace ExilePulse
             _priceSubText.Text = eval.SecondaryText;
             _priceRangeText.Text = eval.RangeText;
             _confidenceText.Text = eval.Confidence + "%";
+
+            if (eval.PrimaryText != null && eval.PrimaryText.EndsWith("Div"))
+            {
+                _lastBpoTag = "~b/o " + eval.PrimaryText.Replace(" Div", "").Trim() + " divine";
+            }
+            else
+            {
+                _lastBpoTag = "~b/o " + Math.Max(1, Math.Round(eval.EstimatedEx)).ToString(CultureInfo.InvariantCulture) + " exalted";
+            }
 
             _listingsContainer.Children.Clear();
             int limit = Math.Min(5, eval.Listings.Count);

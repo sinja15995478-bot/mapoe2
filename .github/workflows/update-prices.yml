@@ -1,0 +1,37 @@
+name: Update PoE2 Market Prices
+
+on:
+  schedule:
+    # Every 6 hours UTC
+    - cron: '0 */6 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  update-prices:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Fetch latest PoE2 market prices from poe.ninja
+        run: python scripts/update_prices.py
+
+      - name: Commit and push updated prices if changed
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          if git diff --quiet data/currencies.json data/stash_prices.json data/manifest.json; then
+            echo "No price changes detected."
+            exit 0
+          fi
+          git add data/currencies.json data/stash_prices.json data/manifest.json
+          git commit -m "chore(prices): automated PoE2 market price sync"
+          git push
