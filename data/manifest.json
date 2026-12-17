@@ -7,7 +7,7 @@
   "oauthClientId": "",
   "oauthScopes": "account:profile account:stashes",
   "remoteBaseUrl": "",
-  "chatServerUrl": "",
+  "chatServerUrl": "https://exilepulse-lounge-chat.parklab.workers.dev",
   "allowedOrigins": [
     "http://127.0.0.1:48290",
     "http://localhost:48290",
