@@ -51,7 +51,8 @@
         <button type="button" class="ep-btn ep-green" data-panel="act" title="액트 1~6 미니 가이드">액트</button>
         <button type="button" class="ep-btn ep-amber" data-panel="chat" title="실시간 유배자 수다방">수다방</button>
         <button type="button" class="ep-btn ep-purple" data-panel="cheat" title="세케마/카오스·룬 치트시트">치트시트</button>
-        <button type="button" class="ep-btn ep-cyan" id="btnOpenAlwaysOnTopPip" title="설치 없이 Chrome/Edge 항상 위 미니창으로 띄우기 (게임 위 오버레이!)">📌 항상 위</button>
+        <button type="button" class="ep-btn ep-cyan" id="btnOpenAlwaysOnTopBar" title="설치 없이 가로 미니 바 형태 그대로 게임 위에 띄우기!">📌 바 띄우기</button>
+        <button type="button" class="ep-btn ep-cyan" id="btnOpenAlwaysOnTopPip" title="패널 펼친 상태로 게임 위에 띄우기">📌 창 띄우기</button>
       </div>
       <button type="button" class="ep-dock-collapse" id="epDockCollapse" title="접기/펼치기">◀</button>
     `;
@@ -100,8 +101,9 @@
       activePanel = null;
     });
 
-    document.getElementById('btnOpenAlwaysOnTopPip').addEventListener('click', () => openAlwaysOnTopPip(activePanel || 'act'));
-    document.getElementById('wmhPopPip').addEventListener('click', () => openAlwaysOnTopPip(activePanel || 'act'));
+    document.getElementById('btnOpenAlwaysOnTopBar').addEventListener('click', () => openAlwaysOnTopPip(activePanel || 'act', true));
+    document.getElementById('btnOpenAlwaysOnTopPip').addEventListener('click', () => openAlwaysOnTopPip(activePanel || 'act', false));
+    document.getElementById('wmhPopPip').addEventListener('click', () => openAlwaysOnTopPip(activePanel || 'act', false));
   }
 
   function makeDraggable(targetEl, handleEl) {
@@ -382,7 +384,7 @@
     }
   }
 
-  async function openAlwaysOnTopPip(initialMode) {
+  async function openAlwaysOnTopPip(initialMode, startAsBar) {
     if (!('documentPictureInPicture' in window)) {
       alert('이 브라우저는 "항상 위 미니창(Document PiP)"을 지원하지 않습니다.\nChrome 또는 Edge 최신 버전(PC)에서 사용하시거나, 화면 내 미니 패널을 드래그해 사용하세요!');
       return;
@@ -394,9 +396,15 @@
         return;
       }
 
+      const barW = 490;
+      const barH = 54;
+      let expandedW = 440;
+      let expandedH = 385;
+      let isBarCollapsed = Boolean(startAsBar);
+
       pipWindow = await window.documentPictureInPicture.requestWindow({
-        width: 440,
-        height: 380
+        width: isBarCollapsed ? barW : expandedW,
+        height: isBarCollapsed ? barH : expandedH
       });
 
       const doc = pipWindow.document;
@@ -405,13 +413,14 @@
       style.textContent = `
         :root { color-scheme: dark; }
         * { box-sizing: border-box; }
-        body { margin: 0; background: #0e121b; color: #eef1f7; font-family: "Malgun Gothic", "Segoe UI", sans-serif; font-size: 12.5px; }
-        .pip-bar { display: flex; align-items: center; justify-content: space-between; gap: 4px; padding: 6px 8px; background: #151b29; border-bottom: 1px solid rgba(223,184,107,0.45); flex-wrap: wrap; }
-        .pip-left, .pip-right { display: flex; align-items: center; gap: 4px; flex-wrap: wrap; }
+        body { margin: 0; background: #0e121b; color: #eef1f7; font-family: "Malgun Gothic", "Segoe UI", sans-serif; font-size: 12.5px; overflow: hidden; }
+        .pip-bar { display: flex; align-items: center; justify-content: space-between; gap: 4px; padding: 6px 8px; background: #151b29; border-bottom: 1px solid rgba(223,184,107,0.45); flex-wrap: nowrap; white-space: nowrap; }
+        .pip-left, .pip-right { display: flex; align-items: center; gap: 4px; }
         .pip-logo { background: #dfb86b; color: #101218; font-weight: 800; font-size: 11px; padding: 2px 7px; border-radius: 99px; margin-right: 2px; }
-        .wmh-mini-btn { padding: 3px 7px; border-radius: 6px; border: 1px solid #33405c; background: #1c2436; color: #d6ddea; font-size: 11px; font-weight: 600; cursor: pointer; }
+        .wmh-mini-btn { padding: 3px 7px; border-radius: 6px; border: 1px solid #33405c; background: #1c2436; color: #d6ddea; font-size: 11px; font-weight: 600; cursor: pointer; white-space: nowrap; }
         .wmh-mini-btn.active, .wmh-mini-btn:hover { border-color: #dfb86b; color: #f3cf82; background: rgba(223,184,107,0.16); }
-        .pip-content { padding: 10px 11px; overflow-y: auto; height: calc(100vh - 44px); }
+        .pip-content { padding: 10px 11px; overflow-y: auto; height: calc(100vh - 42px); }
+        .pip-content.collapsed { display: none; }
         .wmh-row-between { display: flex; justify-content: space-between; align-items: center; gap: 6px; }
         .wmh-badge-green { display: inline-block; margin-left: 6px; padding: 1px 6px; border-radius: 99px; font-size: 10.5px; background: rgba(88,214,141,0.18); color: #7ae8a8; border: 1px solid rgba(88,214,141,0.4); }
         .wmh-cheat-item { padding: 7px 9px; border-radius: 6px; background: #141a26; border: 1px solid #2a354d; font-size: 11.5px; }
@@ -441,8 +450,9 @@
             <button type="button" class="wmh-mini-btn" data-pm="cheat">치트</button>
           </div>
           <div class="pip-right">
-            <button type="button" class="wmh-mini-btn" data-sz="340,290" title="작게">소</button>
-            <button type="button" class="wmh-mini-btn" data-sz="440,380" title="보통">중</button>
+            <button type="button" class="wmh-mini-btn" id="pipBarToggle" title="가로 미니 바 형태로 접기/펼치기">▲ 바</button>
+            <button type="button" class="wmh-mini-btn" data-sz="360,300" title="작게">소</button>
+            <button type="button" class="wmh-mini-btn" data-sz="440,385" title="보통">중</button>
             <button type="button" class="wmh-mini-btn" data-sz="540,480" title="크게">대</button>
           </div>
         </div>
@@ -450,27 +460,69 @@
       `;
 
       const contentEl = doc.getElementById('pipContent');
-      const switchPip = (m) => {
+      const barToggleBtn = doc.getElementById('pipBarToggle');
+
+      const applyBarState = () => {
+        contentEl.classList.toggle('collapsed', isBarCollapsed);
+        barToggleBtn.textContent = isBarCollapsed ? '▼ 열기' : '▲ 바';
+        barToggleBtn.classList.toggle('active', isBarCollapsed);
+        const chromePadW = Math.max(0, pipWindow.outerWidth - pipWindow.innerWidth);
+        const chromePadH = Math.max(0, pipWindow.outerHeight - pipWindow.innerHeight);
+        try {
+          if (isBarCollapsed) {
+            pipWindow.resizeTo(barW + chromePadW, barH + chromePadH);
+          } else {
+            pipWindow.resizeTo(expandedW + chromePadW, expandedH + chromePadH);
+          }
+        } catch (_) {}
+      };
+
+      const switchPip = (m, toggleCollapseIfSame) => {
+        if (toggleCollapseIfSame && !isBarCollapsed && curPipMode === m) {
+          isBarCollapsed = true;
+          applyBarState();
+          return;
+        }
         curPipMode = m;
+        if (isBarCollapsed) {
+          isBarCollapsed = false;
+          applyBarState();
+        }
         doc.querySelectorAll('button[data-pm]').forEach((b) => b.classList.toggle('active', b.getAttribute('data-pm') === m));
         renderPanelInto(contentEl, null, m, doc);
       };
 
       doc.querySelectorAll('button[data-pm]').forEach((b) => {
-        b.addEventListener('click', () => switchPip(b.getAttribute('data-pm')));
+        b.addEventListener('click', () => switchPip(b.getAttribute('data-pm'), true));
+      });
+
+      barToggleBtn.addEventListener('click', () => {
+        isBarCollapsed = !isBarCollapsed;
+        applyBarState();
+        if (!isBarCollapsed) {
+          doc.querySelectorAll('button[data-pm]').forEach((b) => b.classList.toggle('active', b.getAttribute('data-pm') === curPipMode));
+          renderPanelInto(contentEl, null, curPipMode, doc);
+        }
       });
 
       doc.querySelectorAll('button[data-sz]').forEach((b) => {
         b.addEventListener('click', () => {
           const [w, h] = b.getAttribute('data-sz').split(',').map(Number);
-          try { pipWindow.resizeTo(w, h); } catch (_) {}
+          expandedW = w;
+          expandedH = h;
+          isBarCollapsed = false;
+          applyBarState();
         });
       });
 
-      switchPip(curPipMode);
+      if (isBarCollapsed) {
+        applyBarState();
+      } else {
+        switchPip(curPipMode, false);
+      }
 
       const refreshTimer = pipWindow.setInterval(() => {
-        if (curPipMode === 'chat') {
+        if (!isBarCollapsed && curPipMode === 'chat') {
           const inp = doc.getElementById('hudChatInput');
           if (doc.activeElement !== inp) {
             renderPanelInto(contentEl, null, 'chat', doc);
