@@ -1,6 +1,6 @@
 (function () {
   const BRIDGE_BASE = window.location.port === '48290' ? '' : 'http://127.0.0.1:48290';
-  const DATA_PREFIX = window.location.protocol === 'file:' ? '../data/' : '/data/';
+  const DATA_PREFIX = '../data/';
 
   const state = {
     manifest: null,

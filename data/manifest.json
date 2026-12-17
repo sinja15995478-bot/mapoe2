@@ -10,7 +10,8 @@
   "chatServerUrl": "",
   "allowedOrigins": [
     "http://127.0.0.1:48290",
-    "http://localhost:48290"
+    "http://localhost:48290",
+    "https://sinja15995478-bot.github.io"
   ],
   "chatNotice": "자유 수다 공간입니다. 여기서 버스·대리·거래 구인 시 발생하는 사기 피해에 대해 일절 보장하지 않습니다.",
   "updatedAt": "2026-12-17T14:35:00+09:00",

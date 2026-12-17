@@ -146,6 +146,7 @@ namespace ExilePulse
                 if (!string.IsNullOrEmpty(origin))
                 {
                     resp.AddHeader("Access-Control-Allow-Origin", origin);
+                    resp.AddHeader("Access-Control-Allow-Private-Network", "true");
                     resp.AddHeader("Vary", "Origin");
                 }
                 resp.AddHeader("Access-Control-Allow-Methods", "GET, POST, OPTIONS");
