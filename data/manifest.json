@@ -1,7 +1,7 @@
 {
   "appName": "ExilePulse",
   "game": "Path of Exile 2",
-  "dataVersion": "1.0.1-20261218",
+  "dataVersion": "1.0.2-20261218",
   "league": "Conquerors of Wraeclast",
   "tradeRealm": "poe2",
   "oauthClientId": "",
@@ -16,10 +16,10 @@
     "https://sinja15995478-bot.github.io"
   ],
   "chatNotice": "자유 수다 공간입니다. 여기서 버스·대리·거래 구인 시 발생하는 사기 피해에 대해 일절 보장하지 않습니다.",
-  "updatedAt": "2026-12-18T04:26:00+09:00",
+  "updatedAt": "2026-12-18T04:28:00+09:00",
   "patchNotes": [
-    "v1.0.1: 인게임 HUD [웹 ↗] 및 [웹 상세 분석 ↗]이 모든 사용자에게 배포 웹사이트(GitHub Pages)로 즉시 연결되도록 수정",
-    "웹·exe 메뉴에서 미검증 창고 자산 항목 제거 및 파밍 세션 HUD를 실측 맵 타이머·시간당 맵 페이스 중심으로 개편",
+    "v1.0.2: ExilePulse.exe 자체 GitHub Releases 자동 업데이트(시작 시 자동 확인 · 트레이 수동 확인 · 개인 설정 유지 · 자동 교체 재실행) 추가",
+    "v1.0.1: 인게임 HUD [웹 ↗] 및 [웹 상세 분석 ↗]이 배포 웹사이트(GitHub Pages)로 즉시 연결되도록 수정 + 창고 자산 메뉴 정리",
     "한국 공식 거래소(poe.kakaogames.com) 실시간 Trade2 API 자동 조회·중앙값 계산·고급 복사(Ctrl+Alt+C) 완벽 지원",
     "빠른 인스펙트(Alt+Q) · 창고 정규식(Alt+Shift+F) · 은신처(F5) · 거래 위치 표시 · 액트 클릭 통과 HUD · 글로벌 수다방"
   ],

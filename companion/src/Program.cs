@@ -325,6 +325,13 @@ namespace ExilePulse
 
                 _toolbar.Show();
 
+                // Background GitHub Releases auto-update check (silent when already up-to-date)
+                ThreadPool.QueueUserWorkItem(delegate
+                {
+                    Thread.Sleep(5000);
+                    CheckAppUpdateAsync(true);
+                });
+
                 if (!string.IsNullOrEmpty(protocolUri))
                 {
                     string requestedHud = ParseProtocolHudTarget(protocolUri);
@@ -661,6 +668,10 @@ namespace ExilePulse
             };
             menu.Items.Add(pickLogItem);
 
+            ToolStripMenuItem appUpdateItem = new ToolStripMenuItem("🔄 앱 자동 업데이트 확인 (현재 v" + AppInfo.Version + ")");
+            appUpdateItem.Click += delegate { CheckAppUpdateAsync(false); };
+            menu.Items.Add(appUpdateItem);
+
             ToolStripMenuItem reloadItem = new ToolStripMenuItem("게임 데이터 핫-업데이트 확인");
             reloadItem.Click += delegate
             {
@@ -880,6 +891,89 @@ namespace ExilePulse
             try { Process.Start(new ProcessStartInfo(url) { UseShellExecute = true }); } catch { }
         }
 
+        private static bool _updateCheckBusy;
+
+        private static void CheckAppUpdateAsync(bool silentWhenLatest)
+        {
+            if (_updateCheckBusy) return;
+            _updateCheckBusy = true;
+            string rootDir = _repo != null ? _repo.RootDir : ResolveProjectRoot();
+
+            ThreadPool.QueueUserWorkItem(delegate
+            {
+                try
+                {
+                    AppUpdateInfo info = SelfUpdater.CheckLatestRelease(AppInfo.Version);
+                    if (!string.IsNullOrEmpty(info.ErrorMessage))
+                    {
+                        if (!silentWhenLatest && _trayIcon != null)
+                        {
+                            _trayIcon.ShowBalloonTip(3000, "ExilePulse 업데이트 확인 실패", info.ErrorMessage, ToolTipIcon.Warning);
+                        }
+                        return;
+                    }
+
+                    if (!info.UpdateAvailable)
+                    {
+                        if (!silentWhenLatest && _trayIcon != null)
+                        {
+                            _trayIcon.ShowBalloonTip(2500, "ExilePulse 최신 버전",
+                                string.Format("이미 최신 버전입니다 (v{0}).", AppInfo.Version), ToolTipIcon.Info);
+                        }
+                        return;
+                    }
+
+                    if (_app != null)
+                    {
+                        _app.Dispatcher.BeginInvoke((Action)delegate
+                        {
+                            string prompt = string.Format(
+                                "ExilePulse 새 버전 v{0} 이(가) 출시되었습니다! (현재 v{1})\n\n지금 자동 다운로드 후 업데이트 및 재실행할까요?\n(개인 설정과 메모는 안전하게 유지됩니다.)",
+                                info.LatestVersion, AppInfo.Version);
+                            MessageBoxResult ans = System.Windows.MessageBox.Show(
+                                prompt,
+                                "ExilePulse 자동 업데이트",
+                                MessageBoxButton.YesNo,
+                                MessageBoxImage.Information);
+
+                            if (ans == MessageBoxResult.Yes)
+                            {
+                                if (_trayIcon != null)
+                                {
+                                    _trayIcon.ShowBalloonTip(3000, "ExilePulse 업데이트 중",
+                                        "v" + info.LatestVersion + " 다운로드 및 적용 중입니다. 잠시 후 자동 재실행됩니다...", ToolTipIcon.Info);
+                                }
+                                ThreadPool.QueueUserWorkItem(delegate
+                                {
+                                    string err;
+                                    bool ok = SelfUpdater.DownloadAndLaunchUpdater(info, rootDir, out err);
+                                    if (ok)
+                                    {
+                                        _app.Dispatcher.BeginInvoke((Action)delegate { _app.Shutdown(); });
+                                    }
+                                    else
+                                    {
+                                        _app.Dispatcher.BeginInvoke((Action)delegate
+                                        {
+                                            System.Windows.MessageBox.Show(
+                                                "자동 업데이트 중 오류가 발생했습니다:\n" + err + "\n\nGitHub 릴리즈 페이지에서 직접 다운로드할 수 있습니다.",
+                                                "ExilePulse 업데이트 오류",
+                                                MessageBoxButton.OK,
+                                                MessageBoxImage.Warning);
+                                        });
+                                    }
+                                });
+                            }
+                        });
+                    }
+                }
+                finally
+                {
+                    _updateCheckBusy = false;
+                }
+            });
+        }
+
         private static string ParseProtocolHudTarget(string uri)
         {
             if (string.IsNullOrWhiteSpace(uri)) return "show-toolbar";
@@ -1040,6 +1134,15 @@ namespace ExilePulse
                 return 12;
             }
             emit(string.Format("[PASS] PoE2 Advanced Mod Format (Ctrl+Alt+C) parsed cleanly -> {0} mods, {1} auto-enabled, T1 extracted", jw.Mods.Count, jwEnabled));
+
+            // 3c. Test SelfUpdater SemVer comparison
+            if (!SelfUpdater.IsNewerVersion("v1.0.3", "1.0.2") || SelfUpdater.IsNewerVersion("v1.0.2", "1.0.2") || SelfUpdater.IsNewerVersion("v1.0.1", "1.0.2"))
+            {
+                emit("FAIL: SelfUpdater SemVer comparison failed.");
+                File.WriteAllText(logPath, log.ToString(), Encoding.UTF8);
+                return 13;
+            }
+            emit("[PASS] SelfUpdater GitHub Releases SemVer comparison verified");
 
             // 4. Test Waystone custom rule filtering (CI disables extra_chaos)
             HashSet<string> ciRules = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "ele_weakness", "less_recovery", "monster_crit", "burning_ground", "monster_speed" };
