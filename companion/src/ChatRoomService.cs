@@ -12,6 +12,7 @@ namespace ExilePulse
         public string classTag { get; set; }
         public string text { get; set; }
         public string sentAt { get; set; }
+        public long createdAtMs { get; set; }
         public bool scamWarning { get; set; }
         public string sharedItemName { get; set; }
         public string sharedItemPrice { get; set; }
@@ -110,8 +111,10 @@ namespace ExilePulse
         public List<ChatMessage> GetMessages(string channel)
         {
             string ch = NormalizeChannel(channel);
+            long cutoff = ToUnixMs(DateTime.UtcNow) - (60L * 60L * 1000L);
             lock (_sync)
             {
+                _messages.RemoveAll(delegate(ChatMessage m) { return !m.isSystem && m.createdAtMs > 0 && m.createdAtMs < cutoff; });
                 List<ChatMessage> list = new List<ChatMessage>();
                 foreach (ChatMessage m in _messages)
                 {
@@ -119,6 +122,11 @@ namespace ExilePulse
                 }
                 return list;
             }
+        }
+
+        private static long ToUnixMs(DateTime utc)
+        {
+            return (long)(utc - new DateTime(1970, 1, 1, 0, 0, 0, DateTimeKind.Utc)).TotalMilliseconds;
         }
 
         public ChatMessage PostMessage(
@@ -179,6 +187,7 @@ namespace ExilePulse
                 created.classTag = cleanClass;
                 created.text = cleanText;
                 created.sentAt = DateTime.Now.ToString("HH:mm");
+                created.createdAtMs = ToUnixMs(DateTime.UtcNow);
                 created.scamWarning = RiskKeywordRx.IsMatch(cleanText);
                 created.sharedItemName = sharedItemName ?? "";
                 created.sharedItemPrice = sharedItemPrice ?? "";

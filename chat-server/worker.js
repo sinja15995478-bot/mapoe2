@@ -7,11 +7,12 @@
 const RISK_RX = /(?:버스|선불|대리|계좌|현금|카톡|오픈채팅|carry|bus|rmt|선입금)/i;
 const RESERVED_NICK_RX = /(?:시스템|관리자|운영자|개발자|어드민|공지|system|admin|moderator|\bgm\b|staff|official)/i;
 const BLOCKED_URL_RX = /(?:https?:\/\/|www\.|discord\.gg|open\.kakao\.com|bit\.ly|tinyurl\.com|t\.me\/)/i;
+const MESSAGE_TTL_MS = 60 * 60 * 1000; // 1시간 지난 수다 메시지 자동 정리
 
 const DEFAULT_MESSAGES = [
-  { id: 1, channel: 'general', nickname: '시스템', classTag: '안내', text: '유배자 자유 수다방입니다! 여기서 버스·대리·거래 구인 시 발생하는 사기 피해는 일절 보장하지 않습니다.', sentAt: '00:00', isSystem: true },
-  { id: 2, channel: 'price', nickname: '시스템', classTag: '안내', text: '시세 질문 채널입니다. 하단의 [⚔ 아이템 공유] 버튼으로 장비를 공유해 물어보세요.', sentAt: '00:00', isSystem: true },
-  { id: 3, channel: 'build', nickname: '시스템', classTag: '안내', text: '액트 동선·전직 시험·빌드 팁을 나누는 채널입니다.', sentAt: '00:00', isSystem: true }
+  { id: 1, channel: 'general', nickname: '시스템', classTag: '안내', text: '유배자 자유 수다방입니다! 버스·대리·거래 사기는 보장하지 않습니다. (채팅은 1시간 후 자동 정리)', sentAt: '00:00', isSystem: true },
+  { id: 2, channel: 'price', nickname: '시스템', classTag: '안내', text: '시세 질문 채널입니다. 하단의 [⚔ 아이템 공유] 버튼으로 장비를 공유해 물어보세요. (1시간 후 자동 정리)', sentAt: '00:00', isSystem: true },
+  { id: 3, channel: 'build', nickname: '시스템', classTag: '안내', text: '액트 동선·전직 시험·빌드 팁을 나누는 채널입니다. (1시간 후 자동 정리)', sentAt: '00:00', isSystem: true }
 ];
 
 function buildCorsHeaders(origin, allowedEnv) {
@@ -43,14 +44,30 @@ export class LoungeRoom {
   }
 
   async ensureLoaded() {
-    if (this.messages !== null) return;
-    const stored = await this.state.storage.get('messages');
-    if (Array.isArray(stored) && stored.length > 0) {
-      this.messages = stored;
-      this.nextId = Math.max(...stored.map((m) => Number(m.id) || 0)) + 1;
-    } else {
-      this.messages = DEFAULT_MESSAGES.slice();
-      this.nextId = 4;
+    if (this.messages === null) {
+      const stored = await this.state.storage.get('messages');
+      if (Array.isArray(stored) && stored.length > 0) {
+        this.messages = stored;
+        this.nextId = Math.max(...stored.map((m) => Number(m.id) || 0), 3) + 1;
+      } else {
+        this.messages = DEFAULT_MESSAGES.slice();
+        this.nextId = 4;
+      }
+    }
+    await this.pruneExpired();
+  }
+
+  async pruneExpired() {
+    const now = Date.now();
+    const beforeLen = this.messages.length;
+    const kept = this.messages.filter((m) => {
+      if (m.isSystem) return true;
+      if (!m.createdAt) return false; // Clean up legacy messages without timestamp
+      return (now - Number(m.createdAt)) < MESSAGE_TTL_MS;
+    });
+    if (kept.length !== beforeLen) {
+      this.messages = kept;
+      await this.persistMessages();
     }
   }
 
@@ -149,6 +166,7 @@ export class LoungeRoom {
         classTag: String(body.classTag || '').slice(0, 10),
         text,
         sentAt: kst,
+        createdAt: now,
         scamWarning: RISK_RX.test(text),
         sharedItemName: String(body.sharedItemName || '').slice(0, 60),
         sharedItemPrice: String(body.sharedItemPrice || '').slice(0, 30),

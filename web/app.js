@@ -22,6 +22,7 @@
     chatClientId: localStorage.getItem('exilepulse_chat_cid') || ('u_' + Math.random().toString(36).slice(2, 8)),
     chatMessages: [],
     chatBroadcast: null,
+    chatClearedBeforeId: JSON.parse(localStorage.getItem('exilepulse_chat_clear_ids') || '{}'),
     mutedUsers: new Set(JSON.parse(localStorage.getItem('exilepulse_muted_users') || '[]')),
     onlyInGameCtrlD: true,
     autoSendTradeWhisper: false,
@@ -1672,6 +1673,12 @@
     document.getElementById('btnChatDefault').addEventListener('click', () => setHeight(92));
     document.getElementById('btnChatExpand').addEventListener('click', () => setHeight(270));
     document.getElementById('btnChatPopHud').addEventListener('click', () => toggleRemoteHud('chat'));
+    document.getElementById('btnChatClearView').addEventListener('click', () => {
+      const maxId = state.chatMessages.reduce((acc, m) => Math.max(acc, Number(m.id) || 0), 0);
+      state.chatClearedBeforeId[state.chatChannel] = maxId;
+      localStorage.setItem('exilepulse_chat_clear_ids', JSON.stringify(state.chatClearedBeforeId));
+      renderChatMessages(false);
+    });
     document.getElementById('btnChatUnmuteAll').addEventListener('click', () => {
       state.mutedUsers.clear();
       localStorage.setItem('exilepulse_muted_users', '[]');
@@ -1855,8 +1862,10 @@
   function renderChatMessages(scrollBottom) {
     const box = document.getElementById('chatMessages');
     box.innerHTML = '';
+    const clearedId = Number(state.chatClearedBeforeId[state.chatChannel] || 0);
     state.chatMessages.forEach((m) => {
       if (!m.isSystem && state.mutedUsers.has(m.nickname)) return;
+      if (!m.isSystem && Number(m.id || 0) <= clearedId) return;
 
       const line = document.createElement('div');
       line.className = 'chat-line' + (m.isSystem ? ' system' : '');
