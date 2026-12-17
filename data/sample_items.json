@@ -1,0 +1,27 @@
+[
+  {
+    "id": "sample_rare_ring_kr",
+    "title": "종결급 희귀 반지 (한글)",
+    "text": "아이템 종류: 반지\n아이템 희귀도: 희귀\n폭풍의 매듭\n자수정 반지\n--------\n요구 사항:\n레벨: 64\n--------\n아이템 레벨: 82\n--------\n카오스 저항 +19% (implicit)\n--------\n최대 생명력 +118\n최대 마나 +94\n모든 원소 저항 +16%\n번개 저항 +39%\n발견하는 아이템 희귀도 29% 증가"
+  },
+  {
+    "id": "sample_rare_bow_kr",
+    "title": "고물리 희귀 활 (한글)",
+    "text": "아이템 종류: 활\n아이템 희귀도: 희귀\n파멸의 송곳니\n이중 시위 활\n--------\n퀄리티: +20%\n물리 피해: 148-296\n치명타 확률: 6.45%\n초당 공격 횟수: 1.48\n--------\n아이템 레벨: 81\n--------\n물리 피해 156% 증가\n물리 피해 28~54 추가\n공격 속도 21% 증가\n모든 투사체 스킬의 레벨 +4\n치명타 피해 보너스 +31%\n처치 시 마나 14 획득"
+  },
+  {
+    "id": "sample_unique_ingenuity_kr",
+    "title": "유니크 벨트 — 기발함",
+    "text": "아이템 종류: 허리띠\n아이템 희귀도: 고유\n기발함\n실용 허리띠\n--------\n요구 사항:\n레벨: 56\n--------\n아이템 레벨: 83\n--------\n장착된 반지에서 얻는 보너스 76% 증가\n부적 슬롯 +2\n플라스크 충전량 획득 15% 감소"
+  },
+  {
+    "id": "sample_waystone_danger_kr",
+    "title": "15티어 위험 경로석 (지도 체크)",
+    "text": "아이템 종류: 경로석\n아이템 희귀도: 희귀\n피의 미궁\n경로석 (티어 15)\n--------\n경로석 티어: 15\n경로석 드랍 확률: +340%\n--------\n아이템 레벨: 81\n--------\n플레이어가 원소 약화 저주에 걸림\n몬스터의 치명타 확률 290% 증가 및 치명타 피해 보너스 +45%\n지역에 연소 지대 존재\n몬스터가 피해의 32%를 추가 카오스 피해로 획득\n몬스터의 공격 및 시전 속도 24% 증가\n플레이어의 생명력 및 에너지 보호막 회복률 60% 감소\n--------\n타락"
+  },
+  {
+    "id": "sample_boots_en",
+    "title": "High MS Rare Boots (EN)",
+    "text": "Item Class: Boots\nRarity: Rare\nVortex Pace\nExpert Feathered Sandals\n--------\nEnergy Shield: 196\n--------\nItem Level: 80\n--------\n35% increased Movement Speed\n+112 to maximum Life\n+88 to maximum Energy Shield\n+38% to Fire Resistance\n+29% to Chaos Resistance"
+  }
+]

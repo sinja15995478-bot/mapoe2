@@ -1,0 +1,126 @@
+{
+  "version": "0.3.0",
+  "rules": [
+    {
+      "id": "ele_weakness",
+      "name": "플레이어 원소 저항 감소 / 원소 약화",
+      "severity": "fatal",
+      "defaultEnabled": true,
+      "reason": "원소 저항 상한이 무너져 보스·희귀 몬스터 원소 피해에 즉사 위험",
+      "patterns": [
+        "원소 약화",
+        "최대 원소 저항 -",
+        "Elemental Weakness",
+        "minus .* to maximum Player Resistances"
+      ]
+    },
+    {
+      "id": "less_recovery",
+      "name": "생명력 / 에너지 보호막 회복률 대폭 감소",
+      "severity": "fatal",
+      "defaultEnabled": true,
+      "reason": "흡수·재생·충전 기반 생존력이 급감해 유지력 붕괴",
+      "patterns": [
+        "회복률 .* 감소",
+        "less Recovery Rate of Life and Energy Shield",
+        "Cannot Regenerate"
+      ]
+    },
+    {
+      "id": "monster_crit",
+      "name": "몬스터 치명타 확률 및 치명타 피해 대폭 증폭",
+      "severity": "fatal",
+      "defaultEnabled": true,
+      "reason": "15티어 이상 고티어 지도에서 돌발 원샷(One-shot)의 주원인",
+      "patterns": [
+        "몬스터의 치명타",
+        "Monsters have .* increased Critical",
+        "Critical Hit Chance"
+      ]
+    },
+    {
+      "id": "burning_ground",
+      "name": "연소 지대 (Burning Ground)",
+      "severity": "warn",
+      "defaultEnabled": true,
+      "reason": "에너지 보호막 재충전 방해 및 지속 화염 피해로 시야·생존 저하",
+      "patterns": [
+        "연소 지대",
+        "Burning Ground"
+      ]
+    },
+    {
+      "id": "extra_chaos",
+      "name": "몬스터 추가 카오스 피해",
+      "severity": "warn",
+      "defaultEnabled": true,
+      "reason": "카오스 저항 75% 미달 시 생명력·ES 동시 급감 (CI 빌드는 안전)",
+      "patterns": [
+        "추가 카오스 피해",
+        "extra Chaos Damage"
+      ]
+    },
+    {
+      "id": "monster_speed",
+      "name": "몬스터 이동/공격/시전 속도 증가",
+      "severity": "warn",
+      "defaultEnabled": true,
+      "reason": "보스 패턴 회피 타이밍이 빨라지고 원거리 폭사 위험 증가",
+      "patterns": [
+        "몬스터의 공격 및 시전 속도",
+        "몬스터의 이동 속도",
+        "increased Monster Movement Speed",
+        "increased Monster Attack Speed"
+      ]
+    },
+    {
+      "id": "ele_pen",
+      "name": "몬스터 원소 저항 관통",
+      "severity": "fatal",
+      "defaultEnabled": true,
+      "reason": "저항 75%를 맞춰도 실제 받는 원소 피해가 2배 가까이 급증",
+      "patterns": [
+        "원소 저항 .* 관통",
+        "Penetrate .* Elemental Resistances"
+      ]
+    },
+    {
+      "id": "extra_proj",
+      "name": "몬스터 투사체 추가 발사",
+      "severity": "warn",
+      "defaultEnabled": true,
+      "reason": "산탄형 몬스터·보스 공격이 겹쳐 맞으면 즉사 가능",
+      "patterns": [
+        "투사체 .* 추가 발사",
+        "Monsters fire .* additional Projectiles"
+      ]
+    },
+    {
+      "id": "armour_break",
+      "name": "플레이어 방어도 / 회피 감소",
+      "severity": "info",
+      "defaultEnabled": false,
+      "reason": "방어/회피 의존 근접·레인저 빌드일 경우 물리 폭사 주의",
+      "patterns": [
+        "플레이어의 방어도",
+        "플레이어의 회피",
+        "less Armour",
+        "less Evasion"
+      ]
+    },
+    {
+      "id": "ailment_threshold",
+      "name": "동결 / 감전 / 점화 상태이상 확률 증가",
+      "severity": "info",
+      "defaultEnabled": false,
+      "reason": "부적(Charm) 충전이 부족하면 연속 동결로 사망 위험",
+      "patterns": [
+        "동결",
+        "감전",
+        "Ailment Threshold",
+        "chance to Freeze",
+        "chance to Shock"
+      ]
+    }
+  ]
+}

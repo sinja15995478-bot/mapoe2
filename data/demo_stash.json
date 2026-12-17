@@ -1,0 +1,61 @@
+{
+  "accountName": "ExileDemo#2026",
+  "league": "Standard",
+  "tabs": [
+    {
+      "id": "tab_currency",
+      "name": "화폐 보관함",
+      "type": "CurrencyStash",
+      "color": "#d4a853",
+      "items": [
+        { "name": "", "typeLine": "Divine Orb", "nameKo": "신성한 오브", "stackSize": 14, "rarity": "Currency", "category": "currency" },
+        { "name": "", "typeLine": "Exalted Orb", "nameKo": "엑잘티드 오브", "stackSize": 426, "rarity": "Currency", "category": "currency" },
+        { "name": "", "typeLine": "Chaos Orb", "nameKo": "카오스 오브", "stackSize": 88, "rarity": "Currency", "category": "currency" },
+        { "name": "", "typeLine": "Perfect Jeweller's Orb", "nameKo": "완벽한 쥬얼러 오브", "stackSize": 2, "rarity": "Currency", "category": "currency" },
+        { "name": "", "typeLine": "Greater Jeweller's Orb", "nameKo": "상급 쥬얼러 오브", "stackSize": 7, "rarity": "Currency", "category": "currency" },
+        { "name": "", "typeLine": "Orb of Annulment", "nameKo": "소멸의 오브", "stackSize": 12, "rarity": "Currency", "category": "currency" },
+        { "name": "", "typeLine": "Orb of Chance", "nameKo": "기회의 오브", "stackSize": 15, "rarity": "Currency", "category": "currency" },
+        { "name": "", "typeLine": "Vaal Orb", "nameKo": "바알 오브", "stackSize": 94, "rarity": "Currency", "category": "currency" }
+      ]
+    },
+    {
+      "id": "tab_socketables",
+      "name": "룬 · 영혼핵 · 징조",
+      "type": "PremiumStash",
+      "color": "#58c9b9",
+      "items": [
+        { "name": "", "typeLine": "Soul Core of Azcapa", "nameKo": "아자파의 영혼핵", "stackSize": 3, "rarity": "Currency", "category": "socketable" },
+        { "name": "", "typeLine": "Soul Core of Citatl", "nameKo": "치카틀의 영혼핵", "stackSize": 6, "rarity": "Currency", "category": "socketable" },
+        { "name": "", "typeLine": "Omen of Whittling", "nameKo": "소멸의 징조", "stackSize": 1, "rarity": "Currency", "category": "socketable" },
+        { "name": "", "typeLine": "Distilled Isolation", "nameKo": "절연된 감정의 증류액", "stackSize": 2, "rarity": "Currency", "category": "socketable" },
+        { "name": "", "typeLine": "Distilled Fear", "nameKo": "공포의 증류액", "stackSize": 5, "rarity": "Currency", "category": "socketable" },
+        { "name": "", "typeLine": "Iron Rune", "nameKo": "철 룬", "stackSize": 34, "rarity": "Currency", "category": "socketable" }
+      ]
+    },
+    {
+      "id": "tab_endgame",
+      "name": "엔드게임 · 경로석",
+      "type": "MapStash",
+      "color": "#9b7eff",
+      "items": [
+        { "name": "", "typeLine": "An Audience with the King", "nameKo": "왕과의 알현", "stackSize": 1, "rarity": "Currency", "category": "endgame" },
+        { "name": "", "typeLine": "Breachstone", "nameKo": "균열석", "stackSize": 4, "rarity": "Currency", "category": "endgame" },
+        { "name": "", "typeLine": "Breach Splinter", "nameKo": "균열 파편", "stackSize": 260, "rarity": "Currency", "category": "endgame" },
+        { "name": "", "typeLine": "Waystone (Tier 15)", "nameKo": "경로석 (티어 15)", "stackSize": 32, "rarity": "Normal", "category": "endgame" },
+        { "name": "", "typeLine": "Waystone (Tier 16)", "nameKo": "경로석 (티어 16)", "stackSize": 6, "rarity": "Normal", "category": "endgame" },
+        { "name": "", "typeLine": "Breach Precursor Tablet", "nameKo": "선구자 서판 (균열)", "stackSize": 5, "rarity": "Magic", "category": "endgame" }
+      ]
+    },
+    {
+      "id": "tab_uniques",
+      "name": "판매 탭 (고유·장비)",
+      "type": "PremiumStash",
+      "color": "#d97732",
+      "items": [
+        { "name": "Ingenuity", "typeLine": "Utility Belt", "nameKo": "기발함", "stackSize": 1, "rarity": "Unique", "category": "unique" },
+        { "name": "Hand of Wisdom and Action", "typeLine": "Furtive Wraps", "nameKo": "지혜와 행동의 손길", "stackSize": 2, "rarity": "Unique", "category": "unique" },
+        { "name": "Pillar of the Caged God", "typeLine": "Long Quarterstaff", "nameKo": "갇힌 신의 기둥", "stackSize": 3, "rarity": "Unique", "category": "unique" }
+      ]
+    }
+  ]
+}

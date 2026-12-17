@@ -1,0 +1,316 @@
+{
+  "version": "0.3.0",
+  "rules": [
+    {
+      "id": "skill_level",
+      "label": "스킬 레벨 +",
+      "category": "tier_s",
+      "affixType": "suffix",
+      "tiers": [5, 4, 3, 2, 1],
+      "autoSelect": true,
+      "patterns": [
+        "모든 .* 스킬의 레벨 \\+([0-9.]+)",
+        "\\+([0-9.]+) to Level of all .* Skills",
+        "\\+([0-9.]+) to Level of .* Gems"
+      ],
+      "refValue": 3,
+      "maxCap": 7,
+      "baseWeight": 68,
+      "curve": 2.35,
+      "tradeStatId": "explicit.stat_all_skill_level"
+    },
+    {
+      "id": "spirit",
+      "label": "정신력 (Spirit)",
+      "category": "tier_s",
+      "affixType": "prefix",
+      "tiers": [55, 45, 36, 28, 20, 10],
+      "autoSelect": true,
+      "patterns": [
+        "정신력 \\+([0-9.]+)",
+        "\\+([0-9.]+) to Spirit"
+      ],
+      "refValue": 45,
+      "maxCap": 100,
+      "baseWeight": 52,
+      "curve": 1.85,
+      "tradeStatId": "explicit.stat_spirit"
+    },
+    {
+      "id": "move_speed",
+      "label": "이동 속도 %",
+      "category": "tier_s",
+      "affixType": "prefix",
+      "tiers": [35, 30, 25, 20, 15, 10],
+      "autoSelect": true,
+      "patterns": [
+        "이동 속도 ([0-9.]+)% 증가",
+        "([0-9.]+)% increased Movement Speed"
+      ],
+      "refValue": 30,
+      "maxCap": 40,
+      "baseWeight": 48,
+      "curve": 2.6,
+      "tradeStatId": "explicit.stat_movement_speed"
+    },
+    {
+      "id": "ring_bonus",
+      "label": "장착된 반지 효과 %",
+      "category": "tier_s",
+      "affixType": "unique",
+      "tiers": [78, 72, 65, 55, 45, 40],
+      "autoSelect": true,
+      "patterns": [
+        "장착된 반지에서 얻는 보너스 ([0-9.]+)% 증가",
+        "([0-9.]+)% increased bonuses gained from Equipped Rings"
+      ],
+      "refValue": 70,
+      "maxCap": 98,
+      "baseWeight": 120,
+      "curve": 3.0,
+      "tradeStatId": "explicit.stat_equipped_ring_bonus"
+    },
+    {
+      "id": "max_life",
+      "label": "최대 생명력",
+      "category": "core",
+      "affixType": "prefix",
+      "tiers": [150, 125, 105, 85, 65, 40],
+      "autoSelect": true,
+      "patterns": [
+        "최대 생명력 \\+([0-9.]+)",
+        "\\+([0-9.]+) to maximum Life"
+      ],
+      "refValue": 110,
+      "maxCap": 220,
+      "baseWeight": 24,
+      "curve": 1.75,
+      "tradeStatId": "explicit.stat_max_life"
+    },
+    {
+      "id": "max_es",
+      "label": "최대 에너지 보호막",
+      "category": "core",
+      "affixType": "prefix",
+      "tiers": [120, 95, 75, 55, 40, 25],
+      "autoSelect": true,
+      "patterns": [
+        "최대 에너지 보호막 \\+([0-9.]+)",
+        "에너지 보호막 ([0-9.]+)% 증가",
+        "\\+([0-9.]+) to maximum Energy Shield",
+        "([0-9.]+)% increased Energy Shield"
+      ],
+      "refValue": 85,
+      "maxCap": 200,
+      "baseWeight": 26,
+      "curve": 1.8,
+      "tradeStatId": "explicit.stat_max_es"
+    },
+    {
+      "id": "max_mana",
+      "label": "최대 마나",
+      "category": "core",
+      "affixType": "prefix",
+      "tiers": [140, 115, 90, 70, 50, 30],
+      "autoSelect": true,
+      "patterns": [
+        "최대 마나 \\+([0-9.]+)",
+        "최대 마나 ([0-9.]+)% 증가",
+        "\\+([0-9.]+) to maximum Mana",
+        "([0-9.]+)% increased maximum Mana"
+      ],
+      "refValue": 100,
+      "maxCap": 220,
+      "baseWeight": 22,
+      "curve": 1.65,
+      "tradeStatId": "explicit.stat_max_mana"
+    },
+    {
+      "id": "all_res",
+      "label": "모든 원소 저항",
+      "category": "tier_s",
+      "affixType": "suffix",
+      "tiers": [16, 13, 10, 7, 5],
+      "autoSelect": true,
+      "patterns": [
+        "모든 원소 저항 \\+([0-9.]+)%",
+        "\\+([0-9.]+)% to all Elemental Resistances"
+      ],
+      "refValue": 16,
+      "maxCap": 30,
+      "baseWeight": 36,
+      "curve": 1.9,
+      "tradeStatId": "explicit.stat_all_ele_res"
+    },
+    {
+      "id": "chaos_res",
+      "label": "카오스 저항",
+      "category": "core",
+      "affixType": "suffix",
+      "tiers": [28, 23, 18, 13, 8],
+      "autoSelect": true,
+      "patterns": [
+        "카오스 저항 \\+([0-9.]+)%",
+        "\\+([0-9.]+)% to Chaos Resistance"
+      ],
+      "refValue": 27,
+      "maxCap": 40,
+      "baseWeight": 32,
+      "curve": 1.85,
+      "tradeStatId": "explicit.stat_chaos_res"
+    },
+    {
+      "id": "ele_res",
+      "label": "단일 원소 저항",
+      "category": "core",
+      "affixType": "suffix",
+      "tiers": [41, 36, 30, 24, 18, 12],
+      "autoSelect": true,
+      "patterns": [
+        "(화염|냉기|번개) 저항 \\+([0-9.]+)%",
+        "\\+([0-9.]+)% to (Fire|Cold|Lightning) Resistance"
+      ],
+      "refValue": 36,
+      "maxCap": 50,
+      "baseWeight": 17,
+      "curve": 1.7,
+      "tradeStatId": "explicit.stat_single_ele_res"
+    },
+    {
+      "id": "phys_pct",
+      "label": "물리 피해 % 증가",
+      "category": "weapon",
+      "affixType": "prefix",
+      "tiers": [170, 150, 130, 105, 80, 50],
+      "autoSelect": true,
+      "patterns": [
+        "물리 피해 ([0-9.]+)% 증가",
+        "([0-9.]+)% increased Physical Damage"
+      ],
+      "refValue": 135,
+      "maxCap": 240,
+      "baseWeight": 42,
+      "curve": 2.1,
+      "tradeStatId": "explicit.stat_phys_pct"
+    },
+    {
+      "id": "flat_dmg",
+      "label": "추가 플랫 피해",
+      "category": "weapon",
+      "affixType": "prefix",
+      "tiers": [65, 50, 38, 28, 18, 10],
+      "autoSelect": true,
+      "patterns": [
+        "(물리|화염|냉기|번개) 피해 ([0-9.]+)~([0-9.]+) 추가",
+        "Adds ([0-9.]+) to ([0-9.]+) (Physical|Fire|Cold|Lightning) Damage"
+      ],
+      "refValue": 55,
+      "maxCap": 160,
+      "baseWeight": 28,
+      "curve": 1.85,
+      "tradeStatId": "explicit.stat_flat_dmg"
+    },
+    {
+      "id": "attack_cast_speed",
+      "label": "공격/시전 속도 %",
+      "category": "offense",
+      "affixType": "suffix",
+      "tiers": [24, 20, 16, 12, 8, 5],
+      "autoSelect": true,
+      "patterns": [
+        "(공격|시전) 속도 ([0-9.]+)% 증가",
+        "([0-9.]+)% increased (Attack|Cast) Speed"
+      ],
+      "refValue": 18,
+      "maxCap": 35,
+      "baseWeight": 28,
+      "curve": 1.8,
+      "tradeStatId": "explicit.stat_speed"
+    },
+    {
+      "id": "crit",
+      "label": "치명타 확률 / 피해 보너스",
+      "category": "offense",
+      "affixType": "suffix",
+      "tiers": [34, 28, 22, 16, 10],
+      "autoSelect": true,
+      "patterns": [
+        "치명타 (확률|피해 보너스) \\+?([0-9.]+)%",
+        "([0-9.]+)% increased Critical (Hit Chance|Damage Bonus)",
+        "\\+([0-9.]+)% to Critical (Hit Chance|Damage Bonus)"
+      ],
+      "refValue": 28,
+      "maxCap": 60,
+      "baseWeight": 30,
+      "curve": 1.85,
+      "tradeStatId": "explicit.stat_crit"
+    },
+    {
+      "id": "rarity",
+      "label": "아이템 희귀도 (매찬)",
+      "category": "tier_s",
+      "affixType": "prefix",
+      "tiers": [30, 24, 18, 13, 8],
+      "autoSelect": true,
+      "patterns": [
+        "발견하는 아이템 희귀도 ([0-9.]+)% 증가",
+        "([0-9.]+)% increased Rarity of Items found"
+      ],
+      "refValue": 28,
+      "maxCap": 60,
+      "baseWeight": 38,
+      "curve": 2.0,
+      "tradeStatId": "explicit.stat_iir"
+    },
+    {
+      "id": "attributes",
+      "label": "능력치 (힘/민첩/지능/전체)",
+      "category": "utility",
+      "affixType": "suffix",
+      "tiers": [31, 26, 21, 16, 11],
+      "autoSelect": true,
+      "patterns": [
+        "(모든 능력치|힘|민첩|지능) \\+([0-9.]+)",
+        "\\+([0-9.]+) to (all Attributes|Strength|Dexterity|Intelligence)"
+      ],
+      "refValue": 28,
+      "maxCap": 100,
+      "baseWeight": 18,
+      "curve": 1.65,
+      "tradeStatId": "explicit.stat_attr"
+    },
+    {
+      "id": "spell_ele_pct",
+      "label": "주문 / 원소 피해 %",
+      "category": "offense",
+      "affixType": "prefix",
+      "tiers": [85, 70, 55, 40, 25],
+      "autoSelect": true,
+      "patterns": [
+        "(주문|화염|냉기|번개|원소) 피해 ([0-9.]+)% 증가",
+        "([0-9.]+)% increased (Spell|Fire|Cold|Lightning|Elemental) Damage"
+      ],
+      "refValue": 65,
+      "maxCap": 150,
+      "baseWeight": 24,
+      "curve": 1.75,
+      "tradeStatId": "explicit.stat_spell_ele_pct"
+    },
+    {
+      "id": "generic_low",
+      "label": "기타/유틸 옵션",
+      "category": "low",
+      "affixType": "suffix",
+      "tiers": [100, 70, 45, 25, 10],
+      "autoSelect": false,
+      "patterns": [
+        "([0-9.]+)"
+      ],
+      "refValue": 50,
+      "maxCap": 200,
+      "baseWeight": 4,
+      "curve": 1.15,
+      "tradeStatId": "explicit.stat_generic"
+    }
+  ]
+}

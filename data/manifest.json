@@ -1,0 +1,33 @@
+{
+  "appName": "ExilePulse",
+  "game": "Path of Exile 2",
+  "dataVersion": "0.6.0-20261217",
+  "league": "Standard",
+  "tradeRealm": "poe2",
+  "oauthClientId": "",
+  "oauthScopes": "account:profile account:stashes",
+  "remoteBaseUrl": "",
+  "chatServerUrl": "",
+  "allowedOrigins": [
+    "http://127.0.0.1:48290",
+    "http://localhost:48290"
+  ],
+  "chatNotice": "자유 수다 공간입니다. 여기서 버스·대리·거래 구인 시 발생하는 사기 피해에 대해 일절 보장하지 않습니다.",
+  "updatedAt": "2026-12-17T14:35:00+09:00",
+  "patchNotes": [
+    "v0.4.0 실전 최적화: PoE2 창 전용 스마트 Ctrl+D 훅 (브라우저/IDE 충돌 해결)",
+    "공식 PoE2 Trade API 실제 옵션 필터 매핑 & 오버레이 실시간 시세 조회 지원",
+    "웹 ↔ 오버레이 경로석 금지 옵션 및 환경설정(user_prefs.json) 양방향 동기화",
+    "채팅 사칭 닉네임·피싱 URL 차단 및 1클릭 유저 뮤트 추가",
+    "로컬 브릿지 CORS 화이트리스트 보안 강화 + 원격 핫-업데이트 다운로더 구현",
+    "WPF 지연 생성(Lazy Init) 메모리 최적화 + 거래 귓속말 1클릭 게임 자동 전송 옵션"
+  ],
+  "files": {
+    "currencies": "currencies.json",
+    "modWeights": "mod_weights.json",
+    "acts": "acts_poe2.json",
+    "waystones": "waystone_mods.json",
+    "cheatsheet": "cheatsheet_poe2.json",
+    "samples": "sample_items.json"
+  }
+}

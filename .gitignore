@@ -1,0 +1,27 @@
+# Compiled Windows binaries & build logs
+companion/bin/
+dist/
+*.exe
+*.pdb
+*.log
+*.tmp
+
+# Local user preferences, tokens, and secrets (NEVER commit to Git!)
+data/user_prefs.json
+data/stash_history.json
+*.token
+*.secrets.json
+.env
+.env.*
+.dev.vars
+
+# Node / Cloudflare Wrangler local artifacts
+node_modules/
+.wrangler/
+
+# OS & Editor clutter
+.DS_Store
+Thumbs.db
+desktop.ini
+.vscode/
+.idea/

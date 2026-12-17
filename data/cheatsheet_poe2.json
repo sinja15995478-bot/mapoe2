@@ -1,0 +1,47 @@
+{
+  "version": "0.3.0",
+  "sections": [
+    {
+      "id": "sekhemas",
+      "title": "세케마의 시험 (Trial of the Sekhemas)",
+      "badge": "전직 1·3·4차",
+      "items": [
+        { "tag": "최우선 방", "level": "good", "text": "성스러운 물(Sacred Water) → 상인(Merchant) 루트 우선! '명예 저항(Honour Resistance) 75%' 유물 확보가 핵심" },
+        { "tag": "추천 방", "level": "good", "text": "성배(Chalice) / 탈출(Escape) 방은 시간 대비 명예 손실이 적어 안전함" },
+        { "tag": "절대 회피 고통", "level": "danger", "text": "'방어력 없음(No ES/Armour)', '피격 시 추가 명예 감소', '보상 숨김(Smoke)', '함정 피해 증가'" },
+        { "tag": "보스 팁", "level": "info", "text": "4층 시간의 군주 자로크(Zarokh) — 시계 페이즈 모래시계 회수를 위해 이동 속도 30%+ 또는 점멸 필수" }
+      ]
+    },
+    {
+      "id": "chaos_trial",
+      "title": "카오스의 시험 (Trial of Chaos)",
+      "badge": "전직 2·3·4차",
+      "items": [
+        { "tag": "무난한 패널티", "level": "good", "text": "피라미드 번개, 석화 동상(시선 회피 가능), 피의 구체(이동 시 안전)" },
+        { "tag": "절대 회피 패널티", "level": "danger", "text": "'임박한 파멸(Impending Doom)' 고단계, '몬스터 치명타 증폭', '폭발하는 룬 중첩', '저항 감소'" },
+        { "tag": "생존 팁", "level": "info", "text": "영혼핵 운반 방은 몹을 먼저 정리한 뒤 들고 이동하면 돌발 사망 방지" }
+      ]
+    },
+    {
+      "id": "runes",
+      "title": "핵심 룬 & 영혼핵 (소켓 세팅)",
+      "badge": "장비 보강",
+      "items": [
+        { "tag": "무기 물리", "level": "good", "text": "철 룬 (Iron Rune): 물리 피해 +20% 증가 — 물리 무기 기본 2소켓 필수" },
+        { "tag": "저항 보강", "level": "info", "text": "사막(화염) / 빙하(냉기) / 폭풍(번개) 룬 (+12%) · 영혼핵 '치카틀(카오스 저항 +7%)'" },
+        { "tag": "매찬(희귀도)", "level": "good", "text": "아자파의 영혼핵 (Soul Core of Azcapa): 투구/장갑 등에 아이템 희귀도 +10% (엔드게임 핵심)" },
+        { "tag": "정신력/생명", "level": "info", "text": "지콰니의 영혼핵 (최대 생명력 +2% 갑옷) · 신체 룬 (+25 생명력)" }
+      ]
+    },
+    {
+      "id": "perm_summary",
+      "title": "액트 1~3 영구 스탯 보너스 1줄 체크",
+      "badge": "필수 스펙",
+      "items": [
+        { "tag": "액트 1", "level": "good", "text": "베이라(냉저+10%) · 프레이쏜(정신력+30) · 까마귀종(+2P) · 우나 류트(+2P) · 양초대(생명력+20)" },
+        { "tag": "액트 2", "level": "good", "text": "카발라(+2P) · 거인의 계곡(유물 버프) · 데샤르 편지(+2P) · 첨탑 성소(번저+10%)" },
+        { "tag": "액트 3", "level": "good", "text": "은빛 주먹(+2P) · 이그나그둑(정신력+30) · 세르비 물약(영구 패시브) · 블랙조(화저+10%) · 심장 제단(+2P)" }
+      ]
+    }
+  ]
+}

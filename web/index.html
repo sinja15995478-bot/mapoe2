@@ -1,0 +1,540 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ExilePulse — 올인원 초경량 PoE2 오버레이 &amp; 웹 플랫폼</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-mark">EP</div>
+      <div>
+        <h1>ExilePulse <span class="badge-poe2">PoE2 All-in-One</span></h1>
+        <p class="subtitle">시세·티어/빈슬롯 · 경로석 위험체크 · 거래 귓속말 · 액트·치트시트</p>
+      </div>
+    </div>
+
+    <nav class="nav-tabs" role="tablist">
+      <button class="nav-tab active" data-tab="price">시세 · 제작 <kbd>Ctrl+D</kbd></button>
+      <button class="nav-tab" data-tab="stash">창고 자산</button>
+      <button class="nav-tab" data-tab="waystone">지도 체크</button>
+      <button class="nav-tab" data-tab="trade">거래 귓속말 <span id="navWhisperBadge" class="mini-count hidden">0</span></button>
+      <button class="nav-tab" data-tab="acts">액트 · 치트시트</button>
+      <button class="nav-tab" data-tab="currency">화폐 시세</button>
+      <button class="nav-tab" data-tab="companion">오버레이 HUD</button>
+    </nav>
+
+    <div class="topbar-status">
+      <span id="bridgeBadge" class="status-pill offline" title="로컬 ExilePulse.exe 동반 앱 연결 상태">
+        <span class="dot"></span>
+        <span id="bridgeText">웹 단독 모드</span>
+      </span>
+      <span id="dataVersionBadge" class="version-pill">v--</span>
+    </div>
+  </header>
+
+  <!-- 상단 고정 크기조절 가능 실시간 유배자 수다방 (기본 표시 영역) -->
+  <section id="loungeChatSection" class="lounge-chat-wrap" aria-label="실시간 유배자 수다방">
+    <div class="lounge-header">
+      <div class="lounge-left">
+        <span class="lounge-title">💬 유배자 수다방</span>
+        <span id="chatOnlinePill" class="chat-online-pill"><span class="dot"></span><span id="chatOnlineCount">1</span>명 접속</span>
+        <div class="lounge-channels" role="tablist">
+          <button class="ch-btn active" data-channel="general">#자유수다</button>
+          <button class="ch-btn" data-channel="price">#시세질문</button>
+          <button class="ch-btn" data-channel="build">#빌드·액트</button>
+        </div>
+      </div>
+
+      <div class="lounge-disclaimer" title="면책 고지">
+        ⚠ 단순 수다방입니다. 버스·대리·거래 구인 시 사기 피해에 대해 일절 보장하지 않습니다.
+      </div>
+
+      <div class="lounge-controls">
+        <button id="btnChatUnmuteAll" class="ch-size-btn hidden" type="button" title="차단한 유저 모두 해제">차단 해제 (0)</button>
+        <button id="btnChatCollapse" class="ch-size-btn" type="button" title="채팅창 접기/펼치기">접기</button>
+        <button id="btnChatDefault" class="ch-size-btn" type="button" title="기본 크기">기본</button>
+        <button id="btnChatExpand" class="ch-size-btn" type="button" title="채팅창 크게 보기">크게</button>
+        <button id="btnChatPopHud" class="ch-size-btn accent" type="button" title="인게임 크기조절 채팅 HUD 열기">인게임 HUD</button>
+      </div>
+    </div>
+
+    <div id="loungeBody" class="lounge-body">
+      <div id="chatMessages" class="chat-messages"></div>
+      <div id="chatErrorBanner" class="chat-error-banner hidden"></div>
+
+      <div class="chat-input-bar">
+        <select id="chatClassSelect" class="chat-class-select" title="직업 태그">
+          <option value="수도승">수도승</option>
+          <option value="레인저">레인저</option>
+          <option value="소서리스">소서리스</option>
+          <option value="마녀">마녀</option>
+          <option value="전사">전사</option>
+          <option value="용병">용병</option>
+          <option value="유배자">유배자</option>
+        </select>
+        <input id="chatNickname" class="chat-nick-input" type="text" maxlength="16" placeholder="닉네임" />
+        <input id="chatMessageInput" class="chat-msg-input" type="text" maxlength="220" placeholder="접속한 유저들과 자유롭게 수다를 떨어보세요 (Enter 전송 · 버스/선불 사기 주의)" />
+        <button id="btnChatShareItem" class="btn btn-secondary chat-btn-sm" type="button" title="현재 분석 중인 아이템을 채팅에 공유">⚔ 아이템 공유</button>
+        <button id="btnChatSend" class="btn btn-gold chat-btn-sm" type="button">전송</button>
+      </div>
+
+      <div id="chatResizeHandle" class="chat-resize-handle" title="위아래로 드래그하여 채팅창 크기 조절">
+        <span class="resize-grip"></span>
+      </div>
+    </div>
+  </section>
+
+  <main class="main-layout">
+    <section class="content-area">
+      <!-- TAB 1: 실시간 시세 & 제작 슬롯 분석 -->
+      <div id="tab-price" class="tab-panel active">
+        <div class="panel-header">
+          <div>
+            <h2>실시간 아이템 시세 · 티어(T1~T6) · 빈 슬롯 분석기</h2>
+            <p class="muted">인게임에서 <kbd>Ctrl+D</kbd> 또는 아래에 <kbd>Ctrl+V</kbd> 하면 시세·옵션 티어·접두/접미 빈 슬롯(경로석이면 위험도)을 자동 판별합니다.</p>
+          </div>
+          <div class="sample-bar" id="sampleButtons"></div>
+        </div>
+
+        <div class="paste-box-wrap">
+          <textarea id="itemInput" rows="4" placeholder="여기에 PoE2 장비 또는 경로석 텍스트를 붙여넣으세요 (한글/영문 모두 지원)... 화면 아무 곳에서나 Ctrl+V 가능!"></textarea>
+          <div class="paste-actions">
+            <button id="btnParse" class="btn btn-gold">아이템 · 지도 분석</button>
+            <button id="btnPullClipboard" class="btn btn-secondary">오버레이 최근 스캔 불러오기</button>
+            <button id="btnClear" class="btn btn-ghost">초기화</button>
+          </div>
+        </div>
+
+        <div id="emptyPriceState" class="empty-card">
+          <div class="empty-icon">⚔️</div>
+          <h3>아이템이나 경로석을 붙여넣거나 위의 샘플 버튼을 눌러보세요</h3>
+          <p class="muted">장비는 티어·빈 슬롯·실시간 수치 시세를, 경로석(지도)은 위험 옵션 경고를 즉시 표시합니다.</p>
+        </div>
+
+        <div id="priceWorkspace" class="price-workspace hidden">
+          <div class="item-column">
+            <div id="itemCard" class="item-card rarity-rare">
+              <div class="item-card-header">
+                <div class="item-title-block">
+                  <span id="itemRarityTag" class="rarity-tag">희귀</span>
+                  <h3 id="itemName">아이템 이름</h3>
+                  <div id="itemBase" class="item-base">베이스 이름</div>
+                </div>
+                <div class="item-meta-pills" id="itemMetaPills"></div>
+              </div>
+
+              <!-- 크래프팅 빈 슬롯 / 경로석 안전 판정 배너 -->
+              <div id="craftingBanner" class="crafting-banner hidden">
+                <div id="craftingBannerTitle" class="crafting-title">접두 0/3 · 접미 0/3</div>
+                <div id="craftingBannerDesc" class="crafting-desc"></div>
+              </div>
+
+              <div id="presetBar" class="preset-bar">
+                <span class="preset-label">빠른 수치 보정:</span>
+                <button class="chip" data-preset="smart">핵심 옵션 자동</button>
+                <button class="chip" data-preset="loose">유사 매물 (-15%)</button>
+                <button class="chip" data-preset="exact">현재 수치 (100%)</button>
+                <button class="chip" data-preset="high">상위 롤 (+10%)</button>
+                <button class="chip" data-preset="none">전체 해제</button>
+              </div>
+
+              <div id="modsList" class="mods-list"></div>
+            </div>
+          </div>
+
+          <div id="resultColumn" class="result-column">
+            <div class="price-summary-card">
+              <div class="price-summary-top">
+                <div>
+                  <div class="summary-label">실시간 추정 시세 <span id="pricingModeBadge" class="mode-badge">스마트 시세 엔진</span></div>
+                  <div class="price-hero">
+                    <span id="priceMain">--</span>
+                    <span id="priceSecondary" class="price-sub">--</span>
+                  </div>
+                  <div id="priceRangeText" class="price-range muted">예상 거래 범위: --</div>
+                </div>
+                <div class="confidence-box">
+                  <div class="conf-label">일치도 / 신뢰도</div>
+                  <div id="confidenceValue" class="conf-val">--%</div>
+                </div>
+              </div>
+
+              <div class="trade-actions">
+                <button id="btnLiveTrade" class="btn btn-gold">공식 Trade API 실시간 조회</button>
+                <a id="btnOpenTradeSite" class="btn btn-secondary" target="_blank" rel="noopener">공식 거래소 열기 ↗</a>
+              </div>
+              <div id="liveTradeNotice" class="trade-notice hidden"></div>
+            </div>
+
+            <div class="chart-card">
+              <div class="card-subhead">
+                <h4>주요 옵션 수치별 시세 변동 곡선</h4>
+                <span id="curveTargetLabel" class="muted">기준 옵션 선택됨</span>
+              </div>
+              <div id="sensitivityChart" class="sensitivity-chart"></div>
+            </div>
+
+            <div class="listings-card">
+              <div class="card-subhead">
+                <h4>조건 일치 매물 (<span id="listingsCount">0</span>건)</h4>
+                <span class="muted">수치 슬라이더 변경 시 즉시 갱신</span>
+              </div>
+              <table class="listings-table">
+                <thead>
+                  <tr>
+                    <th>가격</th>
+                    <th>핵심 수치 비교</th>
+                    <th>등록 시간</th>
+                    <th>판매자</th>
+                  </tr>
+                </thead>
+                <tbody id="listingsBody"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- TAB 2: 창고 자산 가치 계산기 (GGG OAuth 2.1 PKCE + Stash API) -->
+      <div id="tab-stash" class="tab-panel">
+        <div class="panel-header">
+          <div>
+            <h2>PoE2 창고 자산 가치 계산기 &amp; 시간당 파밍 수익 (Div/시간)</h2>
+            <p class="muted">GGG 공식 OAuth 2.1(PKCE · 읽기 전용 <code>account:stashes</code>)로 내 창고 탭을 연동해 총 자산과 파밍 수익을 자동 계산합니다.</p>
+          </div>
+          <div class="sample-bar">
+            <button id="btnStashOAuthLogin" class="btn btn-gold">PoE 계정 로그인 연동</button>
+            <button id="btnStashLogout" class="btn btn-ghost hidden">연동 해제</button>
+            <button id="btnStashToggleImport" class="btn btn-secondary">창고 JSON 직접 불러오기</button>
+            <button id="btnStashOAuthGuide" class="chip">OAuth 등록 안내</button>
+          </div>
+        </div>
+
+        <div id="stashAuthBanner" class="stash-auth-banner">
+          <div>
+            <span id="stashModePill" class="mode-badge">데모 시뮬레이션 모드</span>
+            <strong id="stashAccountLabel" style="margin-left:8px">ExileDemo#2026</strong>
+            <span id="stashAuthSub" class="muted small" style="margin-left:8px">실계정 OAuth client_id 등록 전에도 데모 창고와 JSON 임포트로 모든 기능을 테스트할 수 있습니다.</span>
+          </div>
+          <button id="btnStashRefresh" class="chip">창고 새로고침</button>
+        </div>
+
+        <div id="stashOAuthGuideBox" class="trade-notice hidden">
+          <strong>GGG 공식 OAuth 2.1 (PKCE) 실계정 연동 설정 가이드</strong><br/>
+          1. <a href="https://www.pathofexile.com/developer/docs" target="_blank" rel="noopener" style="color:var(--gold-strong)">Path of Exile Developer Portal</a>에서 앱 등록 (Public Client · PKCE) 신청<br/>
+          2. <code>Redirect URI</code>: <code id="guideRedirectUri">http://127.0.0.1:48290/oauth/callback</code> · <code>Scopes</code>: <code>account:profile account:stashes</code><br/>
+          3. 승인받은 <code>client_id</code>를 <code>data/manifest.json</code>의 <code>"oauthClientId"</code>에 입력하고 재시작하면 실제 내 PoE 창고 탭이 그대로 불려옵니다.
+        </div>
+
+        <div id="stashImportBox" class="paste-box-wrap hidden" style="margin-top:10px">
+          <textarea id="stashCustomJsonInput" rows="4" placeholder='GGG Stash API JSON을 붙여넣으세요 (예: {"items":[{"typeLine":"Divine Orb","stackSize":5},{"name":"Ingenuity","typeLine":"Utility Belt","stackSize":1}]})'></textarea>
+          <div class="paste-actions">
+            <button id="btnStashApplyJson" class="btn btn-gold">붙여넣은 JSON 자산 계산</button>
+            <button id="btnStashClearJson" class="btn btn-ghost">데모/연동 창고로 복귀</button>
+          </div>
+        </div>
+
+        <!-- KPI 요약 카드 -->
+        <div class="stash-kpi-grid">
+          <div class="info-card">
+            <div class="summary-label">선택 탭 총 창고 자산</div>
+            <div class="price-hero">
+              <span id="stashTotalDiv">-- Div</span>
+              <span id="stashTotalEx" class="price-sub">-- Ex</span>
+            </div>
+            <div id="stashItemCountText" class="muted small">계산된 아이템 --종</div>
+          </div>
+
+          <div class="info-card">
+            <div class="summary-label">시간당 파밍 수익 (스냅샷 기준)</div>
+            <div class="price-hero">
+              <span id="stashDivPerHour" style="color:var(--green)">+0.00 Div/h</span>
+              <span id="stashDeltaEx" class="price-sub">+0 Ex</span>
+            </div>
+            <div id="stashLastDropText" class="muted small">파밍 전·후 스냅샷을 찍거나 맵 시뮬레이션을 눌러보세요</div>
+          </div>
+
+          <div class="info-card stash-quick-actions">
+            <div class="summary-label">파밍 수익 추적 &amp; 판매 내보내기</div>
+            <div class="stash-action-btns">
+              <button id="btnStashFarmSim" class="btn btn-gold">🗺 T15 맵 1판 파밍 (+드랍)</button>
+              <button id="btnStashSnapshot" class="btn btn-secondary">📸 스냅샷 찍기</button>
+              <button id="btnStashBulkCopy" class="btn btn-secondary">📋 일괄 판매 목록 복사</button>
+            </div>
+          </div>
+        </div>
+
+        <!-- 탭 선택 & 필터 -->
+        <div class="info-card" style="margin-top:14px">
+          <div class="stash-filter-bar">
+            <div class="stash-tabs-strip" id="stashTabsStrip"></div>
+            <div class="stash-filter-right">
+              <input id="stashSearchInput" type="text" class="chat-nick-input" style="width:165px;color:var(--text)" placeholder="아이템 검색..." />
+              <select id="stashMinExSelect" class="chat-class-select" style="width:105px">
+                <option value="0">전체 가치</option>
+                <option value="1">1 Ex 이상</option>
+                <option value="10">10 Ex 이상</option>
+                <option value="50">50 Ex 이상</option>
+              </select>
+              <select id="stashCatFilter" class="chat-class-select" style="width:118px">
+                <option value="all">전체 카테고리</option>
+                <option value="currency">화폐</option>
+                <option value="socketable">룬·영혼핵·징조</option>
+                <option value="endgame">엔드게임·경로석</option>
+                <option value="unique">고유 아이템</option>
+              </select>
+            </div>
+          </div>
+        </div>
+
+        <!-- 자산 추이 차트 + 카테고리 비중 -->
+        <div class="stash-charts-grid">
+          <div class="info-card">
+            <div class="card-subhead">
+              <h4>창고 자산 추이 (스냅샷 타임라인)</h4>
+              <span class="muted small">Divine 기준</span>
+            </div>
+            <div id="stashTrendChart" class="sensitivity-chart"></div>
+          </div>
+
+          <div class="info-card">
+            <div class="card-subhead">
+              <h4>카테고리별 자산 비중</h4>
+              <span class="muted small">선택된 탭 합계</span>
+            </div>
+            <div id="stashCategoryBar" class="stash-cat-bar"></div>
+            <div id="stashCategoryLegend" class="stash-cat-legend"></div>
+          </div>
+        </div>
+
+        <!-- 보유 아이템 가치 테이블 -->
+        <div class="info-card" style="margin-top:14px">
+          <div class="card-subhead">
+            <h4>창고 아이템 시세 순위 (<span id="stashTableCount">0</span>종)</h4>
+            <span id="stashCopyNotice" class="muted small">총 가치 높은 순 정렬</span>
+          </div>
+          <table class="listings-table">
+            <thead>
+              <tr>
+                <th>아이템</th>
+                <th>창고 탭</th>
+                <th>수량</th>
+                <th>개당 시세</th>
+                <th>총 가치</th>
+                <th>비중</th>
+              </tr>
+            </thead>
+            <tbody id="stashItemsBody"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- TAB 3: 웨이스트온(지도) 위험 옵션 체커 -->
+      <div id="tab-waystone" class="tab-panel">
+        <div class="panel-header">
+          <div>
+            <h2>웨이스트온(경로석) 위험 옵션 체커</h2>
+            <p class="muted">내 빌드가 못 도는 위험 옵션을 체크해 두면, 경로석을 붙여넣거나 <kbd>Ctrl+D</kbd> 할 때 치명/주의 경고가 즉시 뜹니다.</p>
+          </div>
+          <div class="sample-bar">
+            <button id="btnLoadWaystoneSample" class="btn btn-gold">15티어 위험 경로석 테스트</button>
+            <button id="btnPresetWsDefault" class="chip">공통 위험 프리셋</button>
+            <button id="btnPresetWsCi" class="chip">CI(카오스 면역) 프리셋</button>
+            <button id="btnPresetWsAll" class="chip">전체 위험 켜기</button>
+          </div>
+        </div>
+
+        <div class="waystone-layout">
+          <div class="info-card">
+            <h3>내 빌드 금지/주의 옵션 설정</h3>
+            <div id="waystoneRulesList" class="ws-rules-list"></div>
+          </div>
+          <div class="info-card">
+            <h3>경로석 실시간 안전 진단</h3>
+            <textarea id="waystoneInput" rows="7" placeholder="경로석(지도) 텍스트를 붙여넣으세요..."></textarea>
+            <div id="waystoneVerdict" class="waystone-verdict"></div>
+            <div id="waystoneModResults" class="mods-list" style="margin-top:10px"></div>
+          </div>
+        </div>
+      </div>
+
+      <!-- TAB 3: 거래 귓속말 도우미 -->
+      <div id="tab-trade" class="tab-panel">
+        <div class="panel-header">
+          <div>
+            <h2>거래 귓속말 도우미 (Trade Whisper Helper)</h2>
+            <p class="muted"><code>Client.txt</code>의 구매 요청 귓속말을 실시간 감지해 보관함 위치(탭·좌표)와 1클릭 초대/거래/감사 명령어를 제공합니다.</p>
+          </div>
+          <div class="sample-bar">
+            <button id="btnSimWhisper" class="btn btn-gold">테스트 귓속말 시뮬레이션</button>
+            <button id="btnOpenTradeHud" class="btn btn-secondary">인게임 거래 HUD 열기</button>
+          </div>
+        </div>
+
+        <div id="tradeCopyToast" class="trade-notice hidden"></div>
+        <div id="whisperList" class="whisper-list"></div>
+      </div>
+
+      <!-- TAB 4: 액트 가이드 & PoE2 퀵 치트시트 -->
+      <div id="tab-acts" class="tab-panel">
+        <div class="panel-header">
+          <div>
+            <h2>PoE2 액트 1~3 가이드 &amp; 전직·룬 치트시트</h2>
+            <p class="muted">오버레이 실행 중에는 <code>Client.txt</code> 로그를 실시간 감지해 현재 지역 스텝을 자동 하이라이트합니다.</p>
+          </div>
+          <div class="act-controls">
+            <label class="toggle-check">
+              <input type="checkbox" id="filterPermanentOnly" />
+              <span>영구 스탯 보너스만 보기</span>
+            </label>
+            <button id="btnResetActs" class="btn btn-ghost">진행도 초기화</button>
+          </div>
+        </div>
+
+        <div class="act-live-banner">
+          <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap">
+            <span class="muted">현재 감지된 게임 지역:</span>
+            <strong id="detectedZoneText">감지 대기 중 (ExilePulse.exe 실행 시 자동 연동)</strong>
+            <button id="btnSimZone" class="chip" title="Client.txt 지역 입장 로그 시뮬레이션 테스트">지역 이동 테스트 (프레이쏜)</button>
+          </div>
+          <div class="act-progress-wrap">
+            <span id="actProgressText">0 / 0 완료</span>
+            <div class="progress-track"><div id="actProgressFill" class="progress-fill"></div></div>
+          </div>
+        </div>
+
+        <div class="act-subtabs" id="actSubtabs"></div>
+        <div id="actStepsList" class="act-steps-list"></div>
+
+        <div class="cheatsheet-block">
+          <div class="panel-header" style="margin-top:26px">
+            <div>
+              <h2>PoE2 전직 시험 · 룬 · 영구 보너스 퀵 치트시트</h2>
+              <p class="muted">인게임에서 <kbd>Ctrl+Shift+H</kbd> 또는 상단 미니 툴바의 <strong>치트시트</strong> 버튼으로 바로 띄울 수 있습니다.</p>
+            </div>
+          </div>
+          <div id="cheatSheetGrid" class="cheatsheet-grid"></div>
+        </div>
+      </div>
+
+      <!-- TAB 5: 화폐 시세 -->
+      <div id="tab-currency" class="tab-panel">
+        <div class="panel-header">
+          <div>
+            <h2>화폐 환율 &amp; 실시간 변환기</h2>
+            <p class="muted">엑잘티드 오브(Exalted) 기준 시세 및 7일 추이 — <code>data/currencies.json</code> 핫-업데이트 지원</p>
+          </div>
+        </div>
+
+        <div class="converter-card">
+          <div class="converter-row">
+            <input type="number" id="convAmount" value="1" min="0" step="any" />
+            <select id="convFrom"></select>
+            <button id="btnSwapCurrency" class="swap-btn" type="button" title="화폐 위치 바꾸기">⇄</button>
+            <select id="convTo"></select>
+            <div class="conv-result" id="convResult">--</div>
+          </div>
+        </div>
+
+        <div id="currencyGrid" class="currency-grid"></div>
+      </div>
+
+      <!-- TAB 6: 오버레이 HUD 제어 & 패치 데이터 -->
+      <div id="tab-companion" class="tab-panel">
+        <div class="panel-header">
+          <div>
+            <h2>올인원 인게임 오버레이 HUD 제어 &amp; 핫-업데이트</h2>
+            <p class="muted">Overwolf 없이 가벼운 단일 exe로 통합 미니 툴바·시세/지도·거래 도우미·액트·치트시트 HUD를 모두 제공합니다.</p>
+          </div>
+        </div>
+
+        <div class="info-grid">
+          <div class="info-card">
+            <h3>연결 상태 &amp; 동작 설정 (Local Bridge)</h3>
+            <div id="companionStatusDetails" class="kv-list"></div>
+            <div class="pref-toggles">
+              <label class="toggle-check">
+                <input type="checkbox" id="prefOnlyInGameCtrlD" checked />
+                <span>PoE2 창에서만 <code>Ctrl+D</code> 작동 (브라우저·VS Code 충돌 방지)</span>
+              </label>
+              <label class="toggle-check">
+                <input type="checkbox" id="prefAutoSendTrade" />
+                <span>거래 귓속말 1클릭 PoE2 자동 전송 (Enter→붙여넣기→전송)</span>
+              </label>
+            </div>
+            <div class="card-actions">
+              <button id="btnRefreshBridge" class="btn btn-gold">상태 새로고침</button>
+              <button id="btnCheckDataUpdate" class="btn btn-secondary">데이터 핫-업데이트 확인</button>
+            </div>
+            <div id="updateStatusBox" class="trade-notice hidden"></div>
+          </div>
+
+          <div class="info-card">
+            <h3>인게임 HUD 원클릭 제어 &amp; 단축키</h3>
+            <div class="hud-launcher-grid">
+              <button class="btn btn-secondary" data-hud="toolbar">통합 미니 툴바 <kbd>Ctrl+Shift+Space</kbd></button>
+              <button class="btn btn-secondary" data-hud="price">시세 · 티어 오버레이 <kbd>Ctrl+D</kbd></button>
+              <button class="btn btn-secondary" data-hud="waystone">위험 경로석 오버레이 테스트</button>
+              <button class="btn btn-secondary" data-hud="act">미니 액트 HUD <kbd>Ctrl+Shift+G</kbd></button>
+              <button class="btn btn-secondary" data-hud="trade">거래 귓속말 HUD <kbd>Ctrl+Shift+T</kbd></button>
+              <button class="btn btn-secondary" data-hud="chat">수다방 HUD <kbd>Ctrl+Shift+C</kbd></button>
+              <button class="btn btn-secondary" data-hud="cheat">퀵 치트시트 HUD <kbd>Ctrl+Shift+H</kbd></button>
+            </div>
+          </div>
+
+          <div class="info-card full-span">
+            <h3>필수 게임 화면 설정 &amp; 규정 준수 안내</h3>
+            <p class="muted">
+              1. <strong>창 모드 전체화면(Windowed Fullscreen) 필수:</strong> PoE2 그래픽 설정이 <em>독점 전체화면</em>이면 Windows 정책상 오버레이가 게임 화면 뒤로 가려집니다. <strong>창 모드 전체화면</strong>으로 설정해 주세요. (듀얼·멀티 모니터 자동 지원)<br/>
+              2. <strong>GGG 규정(ToS) 완벽 준수:</strong> 게임 메모리 읽기·DLL 인젝션·자동 매크로 없이 공식 클립보드·<code>Client.txt</code>·공식 OAuth 2.1(읽기 전용)만 사용합니다.<br/>
+              3. <strong>정책 준수 광고 구조:</strong> 데스크톱 오버레이 앱 안에는 Google AdSense를 넣지 않고, 일반 웹 브라우저 페이지에서만 비침해형 광고를 운영합니다.
+            </p>
+          </div>
+        </div>
+      </div>
+
+      <!-- 본문 하단 비침해형 웹 전용 광고 슬롯 (AdSense / NitroPay 728×90) -->
+      <div class="ad-slot ad-leaderboard" style="margin:20px 0 0;max-width:100%" aria-label="하단 웹 광고 슬롯">
+        <span class="ad-tag">AD SLOT · WEB ONLY BOTTOM (728×90)</span>
+        <span class="ad-desc">콘텐츠 하단 비침해형 웹 광고 영역 — 오버레이 앱 내부에는 절대 미표시</span>
+      </div>
+    </section>
+
+    <!-- 우측 사이드바 -->
+    <aside class="sidebar">
+      <div class="side-card">
+        <h4>실시간 핵심 환율</h4>
+        <div id="miniRates" class="mini-rates"></div>
+      </div>
+
+      <div class="ad-slot ad-sidebar" aria-label="사이드바 웹 광고 슬롯">
+        <span class="ad-tag">AD SLOT · 300×250</span>
+        <span class="ad-desc">웹 전용 배너 영역<br/>(AdSense / NitroPay / 제휴)</span>
+      </div>
+
+      <div class="side-card">
+        <h4>올인원 오버레이 빠른 상태</h4>
+        <p id="sideCompanionSummary" class="muted small">로컬 ExilePulse.exe 미감지 — 웹 단독 모드로 동작 중입니다.</p>
+        <div class="side-tips">
+          <div>• Overwolf(500~800 MB) 대비 초경량</div>
+          <div>• 시세·티어·지도·거래·액트·치트시트 통합</div>
+          <div>• 메모리 후킹 없음 (GGG ToS 준수)</div>
+          <div>• 데이터 버전: <strong id="sideDataVer">--</strong></div>
+        </div>
+      </div>
+    </aside>
+  </main>
+
+  <footer class="footer">
+    <span>ExilePulse — Unofficial PoE2 Fan Tool · Not affiliated with or endorsed by Grinding Gear Games. Path of Exile 2 is a trademark of Grinding Gear Games.</span>
+    <span id="footerUpdated">데이터 갱신: --</span>
+  </footer>
+
+  <script src="parser.js"></script>
+  <script src="pricing.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

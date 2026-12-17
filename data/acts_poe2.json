@@ -1,0 +1,213 @@
+{
+  "version": "0.2.1",
+  "acts": [
+    {
+      "actNumber": 1,
+      "title": "액트 1 — 오검 (Ogham)",
+      "steps": [
+        {
+          "id": "a1_clearfell",
+          "zoneKo": "클리어펠",
+          "zoneEn": "Clearfell",
+          "logMatchers": ["Clearfell", "클리어펠"],
+          "objective": "북동쪽 '썩은 무리 베이라' 처치 → 영구 냉기 저항 +10% 획득",
+          "tip": "웨이포인트 기준 북동쪽 끝으로 직진하면 베이라 캠프가 있습니다.",
+          "permanentBonus": "냉기 저항 +10%",
+          "isPermanent": true
+        },
+        {
+          "id": "a1_mud_burrow",
+          "zoneKo": "진흙 굴",
+          "zoneEn": "The Mud Burrow",
+          "logMatchers": ["Mud Burrow", "진흙 굴"],
+          "objective": "포식자(The Devourer) 처치 후 마을의 렌리에게 보상 수령",
+          "tip": "보스전 후 웨이포인트 대신 포탈로 마을 귀환이 빠릅니다.",
+          "permanentBonus": "미가공 보조 젬 1레벨",
+          "isPermanent": false
+        },
+        {
+          "id": "a1_grelwood",
+          "zoneKo": "그렐우드",
+          "zoneEn": "The Grelwood",
+          "logMatchers": ["Grelwood", "그렐우드"],
+          "objective": "가시나무 마녀 → 붉은 골짜기(Red Vale) 입구 탐색 및 룬 3개 활성화",
+          "tip": "붉은 골짜기에서 녹슨 제단 3개를 켜고 룬 스파이크 획득 후 그렐우드 나무로 복귀.",
+          "permanentBonus": "",
+          "isPermanent": false
+        },
+        {
+          "id": "a1_freythorn",
+          "zoneKo": "프레이쏜 (사냥터 내부)",
+          "zoneEn": "Freythorn",
+          "logMatchers": ["Freythorn", "프레이쏜"],
+          "objective": "안개 속의 왕(The King in the Mists) 처치 → 영구 정신력 +30 획득",
+          "tip": "사냥터(Hunting Grounds) 외곽에서 프레이쏜 입구를 찾고 의식 제단 3개 클리어 후 보스 처치!",
+          "permanentBonus": "정신력(Spirit) +30",
+          "isPermanent": true
+        },
+        {
+          "id": "a1_hunting_grounds",
+          "zoneKo": "사냥터",
+          "zoneEn": "The Hunting Grounds",
+          "logMatchers": ["Hunting Grounds", "사냥터"],
+          "objective": "까마귀종(Crowbell) 처치 → 무기 세트 패시브 스킬 포인트 +2",
+          "tip": "벽을 따라 돌면 보스 아레나와 오검 농지 입구를 동시에 찾기 쉽습니다.",
+          "permanentBonus": "패시브 포인트 +2",
+          "isPermanent": true
+        },
+        {
+          "id": "a1_ogham_farmlands",
+          "zoneKo": "오검 농지",
+          "zoneEn": "Ogham Farmlands",
+          "logMatchers": ["Ogham Farmlands", "오검 농지"],
+          "objective": "우나의 류트(Una's Lute) 회수 → 마을 우나에게 반납 (패시브 +2)",
+          "tip": "중앙 오두막 근처에서 반짝이는 상자를 확인하세요.",
+          "permanentBonus": "패시브 포인트 +2",
+          "isPermanent": true
+        },
+        {
+          "id": "a1_ogham_village",
+          "zoneKo": "오검 마을",
+          "zoneEn": "Ogham Village",
+          "logMatchers": ["Ogham Village", "오검 마을"],
+          "objective": "렌리의 대장간 도구 회수(분해 작업대 해금) & 사형집행자 처치",
+          "tip": "분해 작업대를 열어야 퀄리티/소켓 아이템 분해가 가능합니다.",
+          "permanentBonus": "분해 작업대 해금",
+          "isPermanent": true
+        },
+        {
+          "id": "a1_ogham_manor",
+          "zoneKo": "오검 장원",
+          "zoneEn": "Ogham Manor",
+          "logMatchers": ["Ogham Manor", "오검 장원"],
+          "objective": "1층 양초대(Candlemass) 처치(최대 생명력 +20) → 최하층 백작 기오노르 처치",
+          "tip": "기오노르 2페이즈 안개 패턴은 원형 외곽을 돌며 늑대 돌진 소리 듣고 회피!",
+          "permanentBonus": "최대 생명력 +20",
+          "isPermanent": true
+        }
+      ]
+    },
+    {
+      "actNumber": 2,
+      "title": "액트 2 — 바스티리 사막 (Vastiri)",
+      "steps": [
+        {
+          "id": "a2_keth",
+          "zoneKo": "케스",
+          "zoneEn": "Keth",
+          "logMatchers": ["Keth", "케스"],
+          "objective": "카발라(Kabala, Constrictor Queen) 처치 → 패시브 스킬 포인트 +2",
+          "tip": "케스 내부에서 사막 뱀 유물(카발라 족 유물)도 드랍되니 챙기세요.",
+          "permanentBonus": "패시브 포인트 +2",
+          "isPermanent": true
+        },
+        {
+          "id": "a2_valley_titans",
+          "zoneKo": "거인의 계곡",
+          "zoneEn": "Valley of the Titans",
+          "logMatchers": ["Valley of the Titans", "거인의 계곡"],
+          "objective": "고대 제단에 유물 2개 장착 → 영구 버프 선택 (부적 충전 30% 또는 마나 재생 15%)",
+          "tip": "나중에 언제든 제단에서 2가지 보너스 간 교체가 가능합니다.",
+          "permanentBonus": "영구 유물 버프 (선택형)",
+          "isPermanent": true
+        },
+        {
+          "id": "a2_deshar",
+          "zoneKo": "데샤르",
+          "zoneEn": "Deshar",
+          "logMatchers": ["Deshar", "데샤르"],
+          "objective": "쓰러진 시체에서 '마지막 편지' 획득 → 샴브린에게 반납 (패시브 +2)",
+          "tip": "데샤르 남쪽 구역의 시체를 클릭하면 편지를 얻습니다.",
+          "permanentBonus": "패시브 포인트 +2",
+          "isPermanent": true
+        },
+        {
+          "id": "a2_spires_deshar",
+          "zoneKo": "데샤르의 첨탑",
+          "zoneEn": "The Spires of Deshar",
+          "logMatchers": ["Spires of Deshar", "데샤르의 첨탑"],
+          "objective": "가루칸의 자매들(Sisters of Garukhan) 성소 클릭 → 영구 번개 저항 +10%",
+          "tip": "보스전 없이 성소만 클릭하면 즉시 영구 번개 저항 획득!",
+          "permanentBonus": "번개 저항 +10%",
+          "isPermanent": true
+        },
+        {
+          "id": "a2_dreadnought",
+          "zoneKo": "드레드노트",
+          "zoneEn": "The Dreadnought",
+          "logMatchers": ["Dreadnought", "드레드노트"],
+          "objective": "액트 2 최종 보스 '자만라' 처치 → 액트 3 진입",
+          "tip": "번개 저항을 50% 이상 맞추고 진입하면 난이도가 크게 내려갑니다.",
+          "permanentBonus": "액트 2 클리어",
+          "isPermanent": false
+        }
+      ]
+    },
+    {
+      "actNumber": 3,
+      "title": "액트 3 — 바알 정글 (Utzaal)",
+      "steps": [
+        {
+          "id": "a3_jungle_ruins",
+          "zoneKo": "정글 폐허",
+          "zoneEn": "Jungle Ruins",
+          "logMatchers": ["Jungle Ruins", "정글 폐허"],
+          "objective": "강력한 은빛 주먹(Mighty Silverfist) 처치 → 패시브 스킬 포인트 +2",
+          "tip": "기둥 굴리기 패턴은 대미지가 극도로 높으니 반드시 옆으로 구르세요.",
+          "permanentBonus": "패시브 포인트 +2",
+          "isPermanent": true
+        },
+        {
+          "id": "a3_azaks_bog",
+          "zoneKo": "아자크 늪지대",
+          "zoneEn": "The Azak Bog",
+          "logMatchers": ["Azak Bog", "아자크 늪지대"],
+          "objective": "이그나그둑(Ignagduk, the Bog Witch) 처치 → 영구 정신력 +30",
+          "tip": "화염 저항을 챙기면 편합니다. 보스 처치 후 영구 정신력 젬을 우클릭하세요.",
+          "permanentBonus": "정신력(Spirit) +30",
+          "isPermanent": true
+        },
+        {
+          "id": "a3_venom_crypts",
+          "zoneKo": "맹독 납골당",
+          "zoneEn": "The Venom Crypts",
+          "logMatchers": ["Venom Crypts", "맹독 납골당"],
+          "objective": "시체에서 독성 물약 회수 → 세르비에게 반납 (영구 스탯 선택: 기절 한계치 / 원소 상태이상 한계치 / 마나 재생)",
+          "tip": "※ 주의: 세르비 보상은 선택 후 변경이 불가하므로 빌드에 맞게 신중히 고르세요!",
+          "permanentBonus": "영구 물약 패시브 (택1)",
+          "isPermanent": true
+        },
+        {
+          "id": "a3_jiquani",
+          "zoneKo": "지콰니의 기계실",
+          "zoneEn": "Jiquani's Machinarium",
+          "logMatchers": ["Machinarium", "지콰니의 기계실"],
+          "objective": "블랙조(Blackjaw, the Remnant) 처치 → 영구 화염 저항 +10%",
+          "tip": "소형 영혼핵으로 잠긴 방을 열어 보스 아레나로 진입합니다.",
+          "permanentBonus": "화염 저항 +10%",
+          "isPermanent": true
+        },
+        {
+          "id": "a3_aggorat",
+          "zoneKo": "아고랏",
+          "zoneEn": "Aggorat",
+          "logMatchers": ["Aggorat", "아고랏"],
+          "objective": "희생의 심장(Sacrificial Heart) 드랍 → 희생 제단에서 단검으로 찌르기 (패시브 +2)",
+          "tip": "아고랏/웃자알 몬스터에게 드랍되는 심장을 제단에 올려 칼로 찔러야 보상을 받습니다.",
+          "permanentBonus": "패시브 포인트 +2",
+          "isPermanent": true
+        },
+        {
+          "id": "a3_black_chambers",
+          "zoneKo": "검은 방",
+          "zoneEn": "The Black Chambers",
+          "logMatchers": ["Black Chambers", "검은 방"],
+          "objective": "도리아니(Doryani) 처치 → 엔드게임(아틀라스) / 잔혹 난이도 진입",
+          "tip": "레이저 회전 시 보스 바로 옆에 붙어서 같이 도는 것이 안전합니다.",
+          "permanentBonus": "액트 3 클리어",
+          "isPermanent": false
+        }
+      ]
+    }
+  ]
+}

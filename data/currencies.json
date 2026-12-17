@@ -1,0 +1,124 @@
+{
+  "baseCurrency": "exalted",
+  "divineToExalted": 145,
+  "updatedAt": "2026-12-17T09:00:00+09:00",
+  "rates": [
+    {
+      "id": "divine",
+      "nameKo": "신성한 오브",
+      "nameEn": "Divine Orb",
+      "short": "Div",
+      "exaltedValue": 145.0,
+      "change24h": 4.2,
+      "sparkline": [132, 134, 136, 139, 141, 143, 145],
+      "color": "#f5c56b"
+    },
+    {
+      "id": "exalted",
+      "nameKo": "엑잘티드 오브",
+      "nameEn": "Exalted Orb",
+      "short": "Ex",
+      "exaltedValue": 1.0,
+      "change24h": 0.0,
+      "sparkline": [1, 1, 1, 1, 1, 1, 1],
+      "color": "#e2b270"
+    },
+    {
+      "id": "chaos",
+      "nameKo": "카오스 오브",
+      "nameEn": "Chaos Orb",
+      "short": "Chaos",
+      "exaltedValue": 2.4,
+      "change24h": -1.5,
+      "sparkline": [2.6, 2.55, 2.5, 2.48, 2.45, 2.42, 2.4],
+      "color": "#b992ff"
+    },
+    {
+      "id": "annul",
+      "nameKo": "소멸의 오브",
+      "nameEn": "Orb of Annulment",
+      "short": "Annul",
+      "exaltedValue": 9.5,
+      "change24h": 2.8,
+      "sparkline": [8.6, 8.8, 9.0, 9.1, 9.2, 9.4, 9.5],
+      "color": "#7ecbff"
+    },
+    {
+      "id": "chance",
+      "nameKo": "기회의 오브",
+      "nameEn": "Orb of Chance",
+      "short": "Chance",
+      "exaltedValue": 7.2,
+      "change24h": 1.4,
+      "sparkline": [6.8, 6.9, 7.0, 7.0, 7.1, 7.15, 7.2],
+      "color": "#ff9e5e"
+    },
+    {
+      "id": "vaal",
+      "nameKo": "바알 오브",
+      "nameEn": "Vaal Orb",
+      "short": "Vaal",
+      "exaltedValue": 0.42,
+      "change24h": -0.8,
+      "sparkline": [0.45, 0.44, 0.44, 0.43, 0.43, 0.42, 0.42],
+      "color": "#ff5d6c"
+    },
+    {
+      "id": "alch",
+      "nameKo": "연금술의 오브",
+      "nameEn": "Orb of Alchemy",
+      "short": "Alch",
+      "exaltedValue": 0.28,
+      "change24h": 0.5,
+      "sparkline": [0.27, 0.27, 0.28, 0.28, 0.27, 0.28, 0.28],
+      "color": "#d6be7a"
+    },
+    {
+      "id": "greater_jeweller",
+      "nameKo": "상급 쥬얼러 오브",
+      "nameEn": "Greater Jeweller's Orb",
+      "short": "G.Jewel",
+      "exaltedValue": 38.0,
+      "change24h": -3.1,
+      "sparkline": [42, 41, 40.5, 40, 39.2, 38.5, 38],
+      "color": "#6fe3b5"
+    },
+    {
+      "id": "perfect_jeweller",
+      "nameKo": "완벽한 쥬얼러 오브",
+      "nameEn": "Perfect Jeweller's Orb",
+      "short": "P.Jewel",
+      "exaltedValue": 295.0,
+      "change24h": 6.4,
+      "sparkline": [265, 270, 276, 280, 285, 290, 295],
+      "color": "#4ff2d2"
+    },
+    {
+      "id": "mirror",
+      "nameKo": "칼란드라의 거울",
+      "nameEn": "Mirror of Kalandra",
+      "short": "Mirror",
+      "exaltedValue": 94250.0,
+      "change24h": 1.8,
+      "sparkline": [89000, 90200, 91000, 92100, 93000, 93800, 94250],
+      "color": "#9be7ff"
+    }
+  ],
+  "uniqueBaselines": {
+    "Ingenuity": { "nameKo": "기발함", "baseEx": 1850, "keyStat": "반지 보너스", "minKey": 40, "maxKey": 80, "exponent": 3.4 },
+    "기발함": { "nameKo": "기발함", "baseEx": 1850, "keyStat": "반지 보너스", "minKey": 40, "maxKey": 80, "exponent": 3.4 },
+    "Headhunter": { "nameKo": "헤드헌터", "baseEx": 4200, "keyStat": "힘", "minKey": 40, "maxKey": 60, "exponent": 1.6 },
+    "헤드헌터": { "nameKo": "헤드헌터", "baseEx": 4200, "keyStat": "힘", "minKey": 40, "maxKey": 60, "exponent": 1.6 },
+    "Astramentis": { "nameKo": "아스트라멘티스", "baseEx": 11500, "keyStat": "모든 능력치", "minKey": 80, "maxKey": 100, "exponent": 2.8 },
+    "아스트라멘티스": { "nameKo": "아스트라멘티스", "baseEx": 11500, "keyStat": "모든 능력치", "minKey": 80, "maxKey": 100, "exponent": 2.8 },
+    "Howa": { "nameKo": "지혜와 행동의 손길", "baseEx": 420, "keyStat": "번개 피해", "minKey": 1, "maxKey": 12, "exponent": 2.2 },
+    "Hand of Wisdom and Action": { "nameKo": "지혜와 행동의 손길", "baseEx": 420, "keyStat": "번개 피해", "minKey": 1, "maxKey": 12, "exponent": 2.2 },
+    "지혜와 행동의 손길": { "nameKo": "지혜와 행동의 손길", "baseEx": 420, "keyStat": "번개 피해", "minKey": 1, "maxKey": 12, "exponent": 2.2 },
+    "Temporalis": { "nameKo": "템포랄리스", "baseEx": 18000, "keyStat": "재사용 대기시간", "minKey": 2.0, "maxKey": 4.0, "exponent": 3.2 },
+    "템포랄리스": { "nameKo": "템포랄리스", "baseEx": 18000, "keyStat": "재사용 대기시간", "minKey": 2.0, "maxKey": 4.0, "exponent": 3.2 },
+    "Dream Fragments": { "nameKo": "꿈의 조각", "baseEx": 3800, "keyStat": "최대 마나", "minKey": 15, "maxKey": 20, "exponent": 2.3 },
+    "꿈의 조각": { "nameKo": "꿈의 조각", "baseEx": 3800, "keyStat": "최대 마나", "minKey": 15, "maxKey": 20, "exponent": 2.3 },
+    "Pillar of the Caged God": { "nameKo": "갇힌 신의 기둥", "baseEx": 12, "keyStat": "공격 속도", "minKey": 1, "maxKey": 2, "exponent": 1.8 },
+    "갇힌 신의 기둥": { "nameKo": "갇힌 신의 기둥", "baseEx": 12, "keyStat": "공격 속도", "minKey": 1, "maxKey": 2, "exponent": 1.8 }
+  }
+}
