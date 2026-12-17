@@ -13,6 +13,7 @@ namespace ExilePulse
         private readonly DataRepository _repo;
         private int _currentIndex;
         private bool _compactOpacity;
+        private bool _clickThroughLocked;
 
         private TextBlock _actHeaderText;
         private TextBlock _zoneText;
@@ -21,6 +22,7 @@ namespace ExilePulse
         private TextBlock _objectiveText;
         private TextBlock _tipText;
         private TextBlock _liveMatchText;
+        private Button _lockBtn;
 
         public ActHudWindow(DataRepository repo)
         {
@@ -45,8 +47,7 @@ namespace ExilePulse
             SourceInitialized += delegate
             {
                 IntPtr hwnd = new WindowInteropHelper(this).Handle;
-                int ex = NativeMethods.GetWindowLong(hwnd, NativeMethods.GWL_EXSTYLE);
-                NativeMethods.SetWindowLong(hwnd, NativeMethods.GWL_EXSTYLE, ex | NativeMethods.WS_EX_TOOLWINDOW);
+                NativeMethods.SetClickThrough(hwnd, _clickThroughLocked);
             };
         }
 
@@ -68,7 +69,7 @@ namespace ExilePulse
 
             root.MouseLeftButtonDown += delegate(object s, MouseButtonEventArgs e)
             {
-                if (e.ButtonState == MouseButtonState.Pressed) DragMove();
+                if (!_clickThroughLocked && e.ButtonState == MouseButtonState.Pressed) DragMove();
             };
 
             StackPanel stack = new StackPanel();
@@ -103,6 +104,10 @@ namespace ExilePulse
                 _compactOpacity = !_compactOpacity;
                 Opacity = _compactOpacity ? 0.58 : 0.96;
             };
+            _lockBtn = MakeBtn("잠금");
+            _lockBtn.Margin = new Thickness(4, 0, 0, 0);
+            _lockBtn.ToolTip = "클릭 통과 잠금 (마우스가 게임을 클릭하게 통과 · 해제: Ctrl+Shift+G 또는 트레이)";
+            _lockBtn.Click += delegate { ToggleClickThrough(); };
             Button hideBtn = MakeBtn("×");
             hideBtn.Margin = new Thickness(4, 0, 0, 0);
             hideBtn.Click += delegate { Hide(); };
@@ -110,6 +115,7 @@ namespace ExilePulse
             navBtns.Children.Add(prevBtn);
             navBtns.Children.Add(nextBtn);
             navBtns.Children.Add(alphaBtn);
+            navBtns.Children.Add(_lockBtn);
             navBtns.Children.Add(hideBtn);
             Grid.SetColumn(navBtns, 1);
             top.Children.Add(navBtns);
@@ -191,6 +197,37 @@ namespace ExilePulse
                 FontSize = 10.5,
                 Cursor = Cursors.Hand
             };
+        }
+
+        public bool IsClickThroughLocked { get { return _clickThroughLocked; } }
+
+        public void ToggleClickThrough()
+        {
+            _clickThroughLocked = !_clickThroughLocked;
+            ApplyClickThroughState();
+        }
+
+        public void UnlockClickThrough()
+        {
+            if (!_clickThroughLocked) return;
+            _clickThroughLocked = false;
+            ApplyClickThroughState();
+        }
+
+        private void ApplyClickThroughState()
+        {
+            IntPtr hwnd = new WindowInteropHelper(this).Handle;
+            if (hwnd != IntPtr.Zero) NativeMethods.SetClickThrough(hwnd, _clickThroughLocked);
+            Opacity = _clickThroughLocked ? 0.62 : (_compactOpacity ? 0.58 : 0.96);
+            if (_lockBtn != null)
+            {
+                _lockBtn.Content = _clickThroughLocked ? "잠김" : "잠금";
+                _lockBtn.Foreground = _clickThroughLocked ? BrushFromHex("#F3CF82") : BrushFromHex("#D6DDEA");
+            }
+            if (_liveMatchText != null && _clickThroughLocked)
+            {
+                _liveMatchText.Text = "🔒 클릭 통과 잠금 ON (해제: Ctrl+Shift+G 또는 트레이 메뉴)";
+            }
         }
 
         public void MoveStep(int delta)

@@ -20,7 +20,10 @@ namespace ExilePulse
         private static readonly Regex WaystoneTierRx = new Regex(@"^(?:경로석 티어|Waystone Tier):\s*(\d+)", RegexOptions.IgnoreCase | RegexOptions.Compiled);
         private static readonly Regex WaystoneDropRx = new Regex(@"^(?:경로석 드랍 확률|Waystone Drop Chance):\s*\+?(\d+)%", RegexOptions.IgnoreCase | RegexOptions.Compiled);
         private static readonly Regex NumRx = new Regex(@"[0-9]+(?:\.[0-9]+)?", RegexOptions.Compiled);
-        private static readonly Regex TagStripRx = new Regex(@"\s*\((?:implicit|고정|enchant|인챈트|crafted|제작)\)\s*", RegexOptions.IgnoreCase | RegexOptions.Compiled);
+        private static readonly Regex TagStripRx = new Regex(@"\s*\((?:implicit|고정|enchant|인챈트|crafted|제작|fractured|분열|desecrated|모독|augmented|증폭|unmet)\)\s*", RegexOptions.IgnoreCase | RegexOptions.Compiled);
+        private static readonly Regex RollRangeRx = new Regex(@"\(\s*-?[0-9]+(?:\.[0-9]+)?\s*[-–~]\s*-?[0-9]+(?:\.[0-9]+)?\s*\)", RegexOptions.Compiled);
+        private static readonly Regex AdvHeaderTierRx = new Regex(@"(?:등급|Tier)\s*:\s*(\d+)", RegexOptions.IgnoreCase | RegexOptions.Compiled);
+        private static readonly Regex HelperLineRx = new Regex(@"(?:장착하십시오|우클릭하면|Shift\s*클릭|Place into an allocated|Right click to|Shift click to|Hold Alt|보관함에서|아이템에 적용하여)", RegexOptions.IgnoreCase | RegexOptions.Compiled);
 
         public static bool LooksLikePoEItem(string text)
         {
@@ -225,14 +228,23 @@ namespace ExilePulse
 
                 if (isMetaSection) continue;
 
-                // Skip flavor text on uniques
+                // Skip instructional / helper text sections (e.g., Jewel socket instructions)
                 string joined = string.Join("\n", sec.ToArray());
+                if (HelperLineRx.IsMatch(joined) && sec.Count <= 3)
+                    continue;
+
+                // Skip flavor text on uniques
                 if (item.Rarity == "Unique" && i == sections.Count - 1 && !Regex.IsMatch(joined, @"\d") && sec.Count <= 4)
                     continue;
 
+                // Track PoE2 Advanced Mod Description headers (from Ctrl+Alt+C / Alt+E)
+                string pendingAffixType = null;
+                bool pendingIsImplicit = false;
+                string pendingTier = null;
+
                 foreach (string line in sec)
                 {
-                    if (Regex.IsMatch(line, @"^(?:미확인|Unidentified|타락|Corrupted)$", RegexOptions.IgnoreCase))
+                    if (Regex.IsMatch(line, @"^(?:미확인|Unidentified|타락|Corrupted|분열됨|Fractured Item|미러 복제됨|Mirrored)$", RegexOptions.IgnoreCase))
                     {
                         if (line.IndexOf("타락", StringComparison.OrdinalIgnoreCase) >= 0 ||
                             line.IndexOf("Corrupted", StringComparison.OrdinalIgnoreCase) >= 0)
@@ -240,8 +252,39 @@ namespace ExilePulse
                         continue;
                     }
 
-                    bool isImplicit = Regex.IsMatch(line, @"\((?:implicit|고정|enchant|인챈트)\)", RegexOptions.IgnoreCase);
-                    string cleanText = TagStripRx.Replace(line, "").Trim();
+                    if (HelperLineRx.IsMatch(line))
+                        continue;
+
+                    // Parse PoE2 Advanced Mod Header: { 접두어 속성 부여 "치명상의" (등급: 1) — 피해, 공격 }
+                    if (line.StartsWith("{") && line.EndsWith("}"))
+                    {
+                        pendingIsImplicit =
+                            line.IndexOf("타락 향상", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                            line.IndexOf("고정", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                            line.IndexOf("인챈트", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                            line.IndexOf("Implicit", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                            line.IndexOf("Enchant", StringComparison.OrdinalIgnoreCase) >= 0;
+
+                        if (pendingIsImplicit) pendingAffixType = "implicit";
+                        else if (line.IndexOf("접두어", StringComparison.OrdinalIgnoreCase) >= 0 || line.IndexOf("Prefix", StringComparison.OrdinalIgnoreCase) >= 0)
+                            pendingAffixType = "prefix";
+                        else if (line.IndexOf("접미어", StringComparison.OrdinalIgnoreCase) >= 0 || line.IndexOf("Suffix", StringComparison.OrdinalIgnoreCase) >= 0)
+                            pendingAffixType = "suffix";
+                        else if (line.IndexOf("고유", StringComparison.OrdinalIgnoreCase) >= 0 || line.IndexOf("Unique", StringComparison.OrdinalIgnoreCase) >= 0)
+                            pendingAffixType = "unique";
+                        else
+                            pendingAffixType = null;
+
+                        Match tm = AdvHeaderTierRx.Match(line);
+                        pendingTier = tm.Success ? ("T" + tm.Groups[1].Value) : null;
+                        continue;
+                    }
+
+                    bool isImplicit = pendingIsImplicit || Regex.IsMatch(line, @"\((?:implicit|고정|enchant|인챈트)\)", RegexOptions.IgnoreCase);
+                    string strippedTags = TagStripRx.Replace(line, " ").Trim();
+                    string cleanText = RollRangeRx.Replace(strippedTags, "").Trim();
+                    cleanText = Regex.Replace(cleanText, @"\s+", " ");
+                    if (string.IsNullOrWhiteSpace(cleanText)) continue;
 
                     ModRule matchedRule;
                     double val;
@@ -257,8 +300,10 @@ namespace ExilePulse
                     pm.RuleId = matchedRule.id;
                     pm.RuleLabel = matchedRule.label;
                     pm.Category = matchedRule.category;
-                    pm.AffixType = isImplicit ? "implicit" : (string.IsNullOrEmpty(matchedRule.affixType) ? "suffix" : matchedRule.affixType);
-                    pm.TierLabel = ComputeTierLabel(val, matchedRule.tiers);
+                    pm.AffixType = isImplicit
+                        ? "implicit"
+                        : (!string.IsNullOrEmpty(pendingAffixType) ? pendingAffixType : (string.IsNullOrEmpty(matchedRule.affixType) ? "suffix" : matchedRule.affixType));
+                    pm.TierLabel = !string.IsNullOrEmpty(pendingTier) ? pendingTier : ComputeTierLabel(val, matchedRule.tiers);
                     pm.TradeStatId = matchedRule.tradeStatId;
                     pm.RefValue = matchedRule.refValue > 0 ? matchedRule.refValue : 50;
                     pm.BaseWeight = matchedRule.baseWeight > 0 ? matchedRule.baseWeight : 4;
@@ -268,7 +313,7 @@ namespace ExilePulse
                     pm.SliderMin = sliderMin;
                     pm.SliderMax = sliderMax;
                     pm.HasNumericValue = val > 0;
-                    pm.Enabled = (item.Rarity == "Unique") ? (val > 0) : matchedRule.autoSelect;
+                    pm.Enabled = (item.Rarity == "Unique") ? (val > 0) : (!isImplicit && matchedRule.autoSelect);
 
                     if (item.IsWaystone)
                     {
@@ -326,12 +371,25 @@ namespace ExilePulse
                     : "고유 아이템 — 신성한 오브(Divine)로 수치 재굴림 가능";
             }
 
-            bool anyEnabled = false;
+            int enabledCount = 0;
             foreach (ParsedMod m in item.Mods)
             {
-                if (m.Enabled) { anyEnabled = true; break; }
+                if (m.Enabled) enabledCount++;
             }
-            if (!anyEnabled && item.Mods.Count > 0)
+            // For Jewels or items with build-specific mods outside mod_weights.json, auto-enable up to 3 explicit mods!
+            if (!item.IsWaystone && enabledCount < 2)
+            {
+                foreach (ParsedMod m in item.Mods)
+                {
+                    if (enabledCount >= 3) break;
+                    if (!m.Enabled && !m.IsImplicit && m.HasNumericValue)
+                    {
+                        m.Enabled = true;
+                        enabledCount++;
+                    }
+                }
+            }
+            if (enabledCount == 0 && item.Mods.Count > 0)
                 item.Mods[0].Enabled = true;
 
             return item;

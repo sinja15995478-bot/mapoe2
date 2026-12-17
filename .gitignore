@@ -8,6 +8,7 @@ dist/
 
 # Local user preferences, tokens, and secrets (NEVER commit to Git!)
 data/user_prefs.json
+data/user_notes.json
 data/stash_history.json
 *.token
 *.secrets.json

@@ -17,6 +17,8 @@ namespace ExilePulse
         public string oauthClientId { get; set; }
         public string oauthScopes { get; set; }
         public string remoteBaseUrl { get; set; }
+        public string publicWebUrl { get; set; }
+        public string downloadUrl { get; set; }
         public string chatServerUrl { get; set; }
         public List<string> allowedOrigins { get; set; }
         public string updatedAt { get; set; }
@@ -214,6 +216,36 @@ namespace ExilePulse
         }
     }
 
+    public class StashSearchPreset
+    {
+        public string id { get; set; }
+        public string label { get; set; }
+        public string category { get; set; }
+        public string regex { get; set; }
+    }
+
+    public class QuickCommandPreset
+    {
+        public string id { get; set; }
+        public string label { get; set; }
+        public string hotkey { get; set; }
+        public string command { get; set; }
+        public string color { get; set; }
+    }
+
+    public class OverlayPresetsData
+    {
+        public string version { get; set; }
+        public List<StashSearchPreset> presets { get; set; }
+        public List<QuickCommandPreset> commands { get; set; }
+
+        public OverlayPresetsData()
+        {
+            presets = new List<StashSearchPreset>();
+            commands = new List<QuickCommandPreset>();
+        }
+    }
+
     public class SampleItemData
     {
         public string id { get; set; }
@@ -341,6 +373,7 @@ namespace ExilePulse
         public ActsData Acts { get; private set; }
         public List<ActStep> FlatActSteps { get; private set; }
         public List<SampleItemData> Samples { get; private set; }
+        public OverlayPresetsData OverlayPresets { get; private set; }
         public UserPreferences Prefs { get; private set; }
 
         private string PrefsPath { get { return Path.Combine(DataDir, "user_prefs.json"); } }
@@ -368,6 +401,7 @@ namespace ExilePulse
             CheatSheet = LoadJson<CheatSheetData>(js, Path.Combine(DataDir, "cheatsheet_poe2.json")) ?? new CheatSheetData();
             Acts = LoadJson<ActsData>(js, Path.Combine(DataDir, "acts_poe2.json")) ?? new ActsData();
             Samples = LoadJson<List<SampleItemData>>(js, Path.Combine(DataDir, "sample_items.json")) ?? new List<SampleItemData>();
+            OverlayPresets = LoadJson<OverlayPresetsData>(js, Path.Combine(DataDir, "overlay_presets.json")) ?? new OverlayPresetsData();
 
             UserPreferences loadedPrefs = LoadJson<UserPreferences>(js, PrefsPath);
             if (loadedPrefs != null)

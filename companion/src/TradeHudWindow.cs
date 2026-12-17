@@ -13,15 +13,17 @@ namespace ExilePulse
         private readonly DataRepository _repo;
         private readonly ClientLogWatcher _logWatcher;
         private readonly Action _onListChanged;
+        private readonly Action<TradeWhisperEvent> _onLocateStash;
         private StackPanel _listPanel;
         private TextBlock _toastText;
         private CheckBox _autoSendCheck;
 
-        public TradeHudWindow(DataRepository repo, ClientLogWatcher logWatcher, Action onListChanged)
+        public TradeHudWindow(DataRepository repo, ClientLogWatcher logWatcher, Action onListChanged, Action<TradeWhisperEvent> onLocateStash)
         {
             _repo = repo;
             _logWatcher = logWatcher;
             _onListChanged = onListChanged;
+            _onLocateStash = onLocateStash;
 
             Title = "ExilePulse Trade Helper";
             Width = 370;
@@ -245,6 +247,18 @@ namespace ExilePulse
             WrapPanel actions = new WrapPanel();
             actions.Children.Add(MakeCmdBtn("파티 초대", "/invite " + w.buyer, "#1E3A2F", "#7AE8A8", null));
             actions.Children.Add(MakeCmdBtn("거래 요청", "/tradewith " + w.buyer, "#1E2D47", "#67D3F5", null));
+
+            if (w.posLeft > 0 && w.posTop > 0 && _onLocateStash != null)
+            {
+                TradeWhisperEvent capturedW = w;
+                Button locBtn = MakeMiniBtn("📍 위치 표시", "#2A1F33", "#E2B8FF");
+                locBtn.Margin = new Thickness(0, 0, 4, 4);
+                locBtn.Padding = new Thickness(7, 3, 7, 3);
+                locBtn.ToolTip = "보관함 격자 위에 아이템 좌표를 빨간 박스로 표시합니다";
+                locBtn.Click += delegate { _onLocateStash(capturedW); };
+                actions.Children.Add(locBtn);
+            }
+
             actions.Children.Add(MakeCmdBtn("1분 대기", "@" + w.buyer + " 1분만 기다려주세요! (맵 진행 중)", "#2A2618", "#F3CF82", null));
             actions.Children.Add(MakeCmdBtn("감사·완료", "@" + w.buyer + " 감사합니다! 즐겜하세요 :)", "#252B3D", "#EEF1F7", w.id));
             actions.Children.Add(MakeCmdBtn("품절", "@" + w.buyer + " 죄송합니다, 방금 판매되었습니다.", "#331B20", "#FF8E96", w.id));

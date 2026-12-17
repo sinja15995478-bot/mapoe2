@@ -1,0 +1,25 @@
+{
+  "version": "1.0.0",
+  "presets": [
+    { "id": "safe_waystone", "label": "안전 경로석 (치명옵 제외)", "category": "지도", "regex": "!원소 약화|회복률|치명타|관통" },
+    { "id": "t15_waystone", "label": "15~16티어 경로석", "category": "지도", "regex": "티어: 1[5-6]|Tier: 1[5-6]" },
+    { "id": "iir_gear", "label": "아이템 희귀도(매찬)", "category": "장비", "regex": "희귀도|Rarity" },
+    { "id": "high_ms", "label": "이동 속도 30%+", "category": "장비", "regex": "이동 속도 3[0-5]|3[0-5]% increased Movement" },
+    { "id": "skill_lvl", "label": "스킬 레벨 + 옵션", "category": "장비", "regex": "스킬의 레벨 \\+|Level of .* Skills" },
+    { "id": "spirit_gear", "label": "정신력(Spirit) 옵션", "category": "장비", "regex": "정신력 \\+|to Spirit" },
+    { "id": "chaos_res", "label": "카오스 저항", "category": "장비", "regex": "카오스 저항|Chaos Resistance" },
+    { "id": "salvage", "label": "분해용 (퀄리티/소켓)", "category": "정리", "regex": "퀄리티|Quality" },
+    { "id": "uncorrupted", "label": "미타락(크래프팅용)", "category": "정리", "regex": "!타락|!Corrupted" },
+    { "id": "high_life", "label": "생명력 100+", "category": "장비", "regex": "최대 생명력 \\+1[0-9]{2}|\\+1[0-9]{2} to maximum Life" }
+  ],
+  "commands": [
+    { "id": "hideout", "label": "은신처 이동", "hotkey": "F5", "command": "/hideout", "color": "#7AE8A8" },
+    { "id": "remaining", "label": "남은 몬스터 확인", "hotkey": "F6", "command": "/remaining", "color": "#67D3F5" },
+    { "id": "passives", "label": "영구 패시브 점검 (24P)", "hotkey": "", "command": "/passives", "color": "#F3CF82" },
+    { "id": "kills", "label": "누적 처치 수", "hotkey": "", "command": "/kills", "color": "#D6DDEA" },
+    { "id": "deaths", "label": "사망 횟수", "hotkey": "", "command": "/deaths", "color": "#FF8E96" },
+    { "id": "dnd", "label": "방해 금지(DND) 토글", "hotkey": "", "command": "/dnd", "color": "#D2B8FF" },
+    { "id": "kickself", "label": "파티 탈퇴", "hotkey": "", "command": "/leave", "color": "#DFB86B" },
+    { "id": "exit", "label": "캐릭터 선택창", "hotkey": "", "command": "/exit", "color": "#F16A73" }
+  ]
+}

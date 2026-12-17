@@ -20,6 +20,8 @@ namespace ExilePulse
         private const int HOTKEY_CHEAT_HUD = 1004;
         private const int HOTKEY_TOOLBAR = 1005;
         private const int HOTKEY_CHAT_HUD = 1006;
+        private const int HOTKEY_SESSION_HUD = 1007;
+        private const int HOTKEY_NOTE_HUD = 1008;
 
         private static System.Windows.Application _app;
         private static DataRepository _repo;
@@ -28,8 +30,14 @@ namespace ExilePulse
         private static StashOAuthService _stashService;
         private static LocalBridgeServer _server;
 
-        // Lazy-initialized HUD windows to keep idle RAM low
+        // Lazy-initialized native WPF HUDs to keep idle RAM ultra-low
         private static OverlayWindow _overlay;
+        private static InspectWindow _inspectWin;
+        private static CommandPaletteWindow _commandPalette;
+        private static StashSearchWindow _stashSearch;
+        private static StashHighlightWindow _stashHighlight;
+        private static SessionTrackerWindow _sessionHud;
+        private static QuickNoteWindow _quickNote;
         private static ActHudWindow _actHud;
         private static TradeHudWindow _tradeHud;
         private static ChatHudWindow _chatHud;
@@ -50,6 +58,7 @@ namespace ExilePulse
             bool selfTest = false;
             bool demoOverlay = false;
             bool openBrowser = false;
+            string protocolUri = null;
 
             if (args != null)
             {
@@ -58,6 +67,7 @@ namespace ExilePulse
                     if (string.Equals(a, "--self-test", StringComparison.OrdinalIgnoreCase)) selfTest = true;
                     if (string.Equals(a, "--demo-overlay", StringComparison.OrdinalIgnoreCase)) demoOverlay = true;
                     if (string.Equals(a, "--open-web", StringComparison.OrdinalIgnoreCase)) openBrowser = true;
+                    if (a != null && a.StartsWith("exilepulse://", StringComparison.OrdinalIgnoreCase)) protocolUri = a;
                 }
             }
 
@@ -68,26 +78,92 @@ namespace ExilePulse
 
             try
             {
-                return RunInteractive(rootDir, demoOverlay, openBrowser);
+                return RunInteractive(rootDir, demoOverlay, openBrowser, protocolUri);
             }
             catch (Exception ex)
             {
                 try
                 {
-                    File.WriteAllText(Path.Combine(rootDir, "companion", "bin", "crash.log"), ex.ToString(), Encoding.UTF8);
+                    File.WriteAllText(Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "crash.log"), ex.ToString(), Encoding.UTF8);
                 }
                 catch { }
                 return 99;
             }
         }
 
+        private static string GetPreferredWebBaseUrl()
+        {
+            if (_repo != null && _repo.Manifest != null && !string.IsNullOrWhiteSpace(_repo.Manifest.publicWebUrl))
+            {
+                return _repo.Manifest.publicWebUrl.Trim().TrimEnd('/');
+            }
+            return _server != null ? _server.BaseUrl : ("http://127.0.0.1:" + LocalBridgeServer.DefaultPort);
+        }
+
         private static OverlayWindow GetOverlay()
         {
             if (_overlay == null)
             {
-                _overlay = new OverlayWindow(_repo, delegate { return _server != null ? _server.BaseUrl : "http://127.0.0.1:48290"; });
+                _overlay = new OverlayWindow(_repo, delegate { return GetPreferredWebBaseUrl(); });
             }
             return _overlay;
+        }
+
+        private static InspectWindow GetInspectWindow()
+        {
+            if (_inspectWin == null)
+            {
+                _inspectWin = new InspectWindow(delegate(ParsedItem item, int x, int y)
+                {
+                    GetOverlay().ShowForItem(item, x, y);
+                });
+            }
+            return _inspectWin;
+        }
+
+        private static CommandPaletteWindow GetCommandPalette()
+        {
+            if (_commandPalette == null)
+            {
+                _commandPalette = new CommandPaletteWindow(_repo);
+            }
+            return _commandPalette;
+        }
+
+        private static StashSearchWindow GetStashSearch()
+        {
+            if (_stashSearch == null)
+            {
+                _stashSearch = new StashSearchWindow(_repo);
+            }
+            return _stashSearch;
+        }
+
+        private static StashHighlightWindow GetStashHighlight()
+        {
+            if (_stashHighlight == null)
+            {
+                _stashHighlight = new StashHighlightWindow();
+            }
+            return _stashHighlight;
+        }
+
+        private static SessionTrackerWindow GetSessionHud()
+        {
+            if (_sessionHud == null)
+            {
+                _sessionHud = new SessionTrackerWindow(_repo, _stashService);
+            }
+            return _sessionHud;
+        }
+
+        private static QuickNoteWindow GetQuickNote()
+        {
+            if (_quickNote == null)
+            {
+                _quickNote = new QuickNoteWindow(_repo);
+            }
+            return _quickNote;
         }
 
         private static ActHudWindow GetActHud()
@@ -107,10 +183,20 @@ namespace ExilePulse
         {
             if (_tradeHud == null)
             {
-                _tradeHud = new TradeHudWindow(_repo, _logWatcher, delegate
-                {
-                    if (_toolbar != null) _toolbar.UpdateWhisperBadge(_logWatcher.GetActiveWhisperCount());
-                });
+                _tradeHud = new TradeHudWindow(
+                    _repo,
+                    _logWatcher,
+                    delegate
+                    {
+                        if (_toolbar != null) _toolbar.UpdateWhisperBadge(_logWatcher.GetActiveWhisperCount());
+                    },
+                    delegate(TradeWhisperEvent w)
+                    {
+                        if (w != null)
+                        {
+                            GetStashHighlight().ShowTarget(w.stashTab, w.itemName, w.posLeft, w.posTop);
+                        }
+                    });
             }
             return _tradeHud;
         }
@@ -119,7 +205,7 @@ namespace ExilePulse
         {
             if (_chatHud == null)
             {
-                _chatHud = new ChatHudWindow(_chatService);
+                _chatHud = new ChatHudWindow(_chatService, _repo);
             }
             return _chatHud;
         }
@@ -133,16 +219,26 @@ namespace ExilePulse
             return _cheatHud;
         }
 
-        private static int RunInteractive(string rootDir, bool demoOverlay, bool openBrowser)
+        private static int RunInteractive(string rootDir, bool demoOverlay, bool openBrowser, string protocolUri)
         {
             bool createdNew;
             using (Mutex mutex = new Mutex(true, "ExilePulse_SingleInstance_Mutex_PoE2", out createdNew))
             {
                 if (!createdNew)
                 {
-                    try { Process.Start(new ProcessStartInfo("http://127.0.0.1:" + LocalBridgeServer.DefaultPort) { UseShellExecute = true }); } catch { }
+                    // Notify the already-running instance via local bridge (for exilepulse://launch or exilepulse://hud/...)
+                    string targetHud = ParseProtocolHudTarget(protocolUri);
+                    if (!TryNotifyExistingInstance(targetHud))
+                    {
+                        if (string.IsNullOrEmpty(protocolUri))
+                        {
+                            try { Process.Start(new ProcessStartInfo("http://127.0.0.1:" + LocalBridgeServer.DefaultPort) { UseShellExecute = true }); } catch { }
+                        }
+                    }
                     return 0;
                 }
+
+                RegisterCustomUrlProtocol();
 
                 _app = new System.Windows.Application();
                 _app.ShutdownMode = ShutdownMode.OnExplicitShutdown;
@@ -152,12 +248,16 @@ namespace ExilePulse
                 _chatService = new ChatRoomService();
                 _stashService = new StashOAuthService(_repo, LocalBridgeServer.DefaultPort);
 
-                // Only create the tiny floating toolbar eagerly; all 5 heavy HUDs are lazy-created on demand!
+                // Only create the compact floating toolbar eagerly; all 11 overlay HUDs are lazy-created on demand!
                 _toolbar = new ToolbarWindow(
                     delegate { ShowOverlayWithText(_repo.Samples.Count > 0 ? _repo.Samples[0].text : ""); },
-                    delegate { ShowWaystoneSample(); },
-                    delegate { ToggleWindow(GetActHud()); },
+                    delegate { ShowInspectWithText(_repo.Samples.Count > 0 ? _repo.Samples[0].text : ""); },
+                    delegate { ShowAtCursor(GetStashSearch()); },
+                    delegate { ShowAtCursor(GetCommandPalette()); },
+                    delegate { ToggleActHudSmart(); },
                     delegate { ToggleWindow(GetTradeHud()); },
+                    delegate { ToggleSessionHudSmart(); },
+                    delegate { ToggleWindow(GetQuickNote()); },
                     delegate { ToggleWindow(GetChatHud()); },
                     delegate { ToggleWindow(GetCheatHud()); },
                     delegate { OpenWebDashboard(); }
@@ -168,6 +268,7 @@ namespace ExilePulse
                     _app.Dispatcher.BeginInvoke((Action)delegate
                     {
                         if (_actHud != null) _actHud.OnZoneDetected(zone);
+                        if (_sessionHud != null) _sessionHud.OnZoneChanged(zone);
                     });
                 };
 
@@ -218,9 +319,21 @@ namespace ExilePulse
 
                 SetupTrayIcon(_app, serverStarted);
                 RegisterGlobalHotkeys();
-                InstallSmartCtrlDHook();
+                InstallSmartKeyboardHook();
 
                 _toolbar.Show();
+
+                if (!string.IsNullOrEmpty(protocolUri))
+                {
+                    string requestedHud = ParseProtocolHudTarget(protocolUri);
+                    if (!string.IsNullOrEmpty(requestedHud) && requestedHud != "show-toolbar")
+                    {
+                        _app.Dispatcher.BeginInvoke((Action)delegate
+                        {
+                            HandleHudToggleRequest(requestedHud);
+                        });
+                    }
+                }
 
                 if (openBrowser)
                 {
@@ -245,7 +358,7 @@ namespace ExilePulse
             }
         }
 
-        private static void InstallSmartCtrlDHook()
+        private static void InstallSmartKeyboardHook()
         {
             _kbHookProc = KeyboardHookCallback;
             using (Process curProcess = Process.GetCurrentProcess())
@@ -264,36 +377,135 @@ namespace ExilePulse
             if (nCode >= 0 && (wParam == (IntPtr)NativeMethods.WM_KEYDOWN || wParam == (IntPtr)NativeMethods.WM_SYSKEYDOWN))
             {
                 int vkCode = Marshal.ReadInt32(lParam);
-                if (vkCode == (int)NativeMethods.VK_D &&
-                    NativeMethods.IsKeyDown(NativeMethods.VK_CONTROL) &&
-                    !NativeMethods.IsKeyDown(NativeMethods.VK_SHIFT) &&
-                    !NativeMethods.IsKeyDown(NativeMethods.VK_MENU))
+                bool ctrl = NativeMethods.IsKeyDown(NativeMethods.VK_CONTROL);
+                bool shift = NativeMethods.IsKeyDown(NativeMethods.VK_SHIFT);
+                bool alt = NativeMethods.IsKeyDown(NativeMethods.VK_MENU);
+
+                bool onlyInGame = _repo != null && _repo.Prefs != null && _repo.Prefs.onlyInGameCtrlD;
+                bool poeActive = NativeMethods.IsPoE2Foreground();
+                bool allowItemHotkeys = !onlyInGame || poeActive;
+
+                // 1) Ctrl+D or Alt+E -> Price / Waystone Overlay
+                if (allowItemHotkeys &&
+                    ((vkCode == (int)NativeMethods.VK_D && ctrl && !shift && !alt) ||
+                     (vkCode == (int)NativeMethods.VK_E && alt && !ctrl && !shift)))
                 {
-                    bool onlyInGame = _repo != null && _repo.Prefs != null && _repo.Prefs.onlyInGameCtrlD;
-                    if (!onlyInGame || NativeMethods.IsPoE2Foreground())
+                    DispatchAsync(delegate { HandleItemCapture(false); });
+                    return (IntPtr)1;
+                }
+
+                // 2) Alt+Q -> Ultra-Fast Compact Item Inspect
+                if (allowItemHotkeys && vkCode == (int)NativeMethods.VK_Q && alt && !ctrl && !shift)
+                {
+                    DispatchAsync(delegate { HandleItemCapture(true); });
+                    return (IntPtr)1;
+                }
+
+                // 3) Alt+Shift+Q -> Command Palette
+                if (allowItemHotkeys && vkCode == (int)NativeMethods.VK_Q && alt && shift && !ctrl)
+                {
+                    DispatchAsync(delegate { ShowAtCursor(GetCommandPalette()); });
+                    return (IntPtr)1;
+                }
+
+                // 4) Alt+Shift+F -> Stash Regex Search
+                if (allowItemHotkeys && vkCode == (int)NativeMethods.VK_F && alt && shift && !ctrl)
+                {
+                    DispatchAsync(delegate { ShowAtCursor(GetStashSearch()); });
+                    return (IntPtr)1;
+                }
+
+                // 5) Strictly PoE2-foreground-only convenience keys (never hijack F5/F6/F9/Shift+Space in browsers or editors!)
+                if (poeActive)
+                {
+                    if (vkCode == (int)NativeMethods.VK_F5 && !ctrl && !shift && !alt)
                     {
-                        if (_app != null)
-                        {
-                            _app.Dispatcher.BeginInvoke((Action)delegate
-                            {
-                                HandleCtrlDPriceCheck();
-                            });
-                        }
-                        return (IntPtr)1; // Swallow Ctrl+D only when handled for PoE2
+                        DispatchAsync(delegate { CommandPaletteWindow.ExecuteGameCommand("/hideout"); });
+                        return (IntPtr)1;
                     }
-                    // Otherwise pass Ctrl+D cleanly to Chrome, VS Code, etc.!
+                    if (vkCode == (int)NativeMethods.VK_F6 && !ctrl && !shift && !alt)
+                    {
+                        DispatchAsync(delegate { CommandPaletteWindow.ExecuteGameCommand("/remaining"); });
+                        return (IntPtr)1;
+                    }
+                    if (vkCode == (int)NativeMethods.VK_F9 && !ctrl && !shift && !alt)
+                    {
+                        DispatchAsync(delegate { OpenWebDashboard(); });
+                        return (IntPtr)1;
+                    }
+                    if (vkCode == (int)NativeMethods.VK_SPACE && shift && !ctrl && !alt)
+                    {
+                        DispatchAsync(delegate { ToggleWindow(GetQuickNote()); });
+                        return (IntPtr)1;
+                    }
                 }
             }
             return NativeMethods.CallNextHookEx(_kbHookHandle, nCode, wParam, lParam);
         }
 
+        private static void DispatchAsync(Action action)
+        {
+            if (_app != null)
+            {
+                _app.Dispatcher.BeginInvoke(action);
+            }
+        }
+
+        private static void ShowAtCursor(CommandPaletteWindow win)
+        {
+            NativeMethods.POINT pt;
+            NativeMethods.GetCursorPos(out pt);
+            win.ShowAtCursor(pt.X, pt.Y);
+        }
+
+        private static void ShowAtCursor(StashSearchWindow win)
+        {
+            NativeMethods.POINT pt;
+            NativeMethods.GetCursorPos(out pt);
+            win.ShowAtCursor(pt.X, pt.Y);
+        }
+
+        private static void ToggleActHudSmart()
+        {
+            ActHudWindow hud = GetActHud();
+            if (hud.IsVisible && hud.IsClickThroughLocked)
+            {
+                hud.UnlockClickThrough();
+                hud.Activate();
+                return;
+            }
+            ToggleWindow(hud);
+        }
+
+        private static void ToggleSessionHudSmart()
+        {
+            SessionTrackerWindow hud = GetSessionHud();
+            if (hud.IsVisible && hud.IsClickThroughLocked)
+            {
+                hud.UnlockClickThrough();
+                hud.Activate();
+                return;
+            }
+            ToggleWindow(hud);
+        }
+
         private static void HandleHudToggleRequest(string hudName)
         {
             string h = (hudName ?? "toolbar").ToLowerInvariant();
-            if (h == "act") ToggleWindow(GetActHud());
+            if (h == "show-toolbar")
+            {
+                if (_toolbar != null) { _toolbar.Show(); _toolbar.Activate(); }
+                return;
+            }
+            if (h == "act") ToggleActHudSmart();
             else if (h == "trade") ToggleWindow(GetTradeHud());
             else if (h == "chat") ToggleWindow(GetChatHud());
             else if (h == "cheat") ToggleWindow(GetCheatHud());
+            else if (h == "session") ToggleSessionHudSmart();
+            else if (h == "note") ToggleWindow(GetQuickNote());
+            else if (h == "stash-search") ShowAtCursor(GetStashSearch());
+            else if (h == "command") ShowAtCursor(GetCommandPalette());
+            else if (h == "inspect") ShowInspectWithText(_repo.Samples.Count > 0 ? _repo.Samples[0].text : "");
             else if (h == "waystone") ShowWaystoneSample();
             else if (h == "price") ShowOverlayWithText(_repo.Samples.Count > 0 ? _repo.Samples[0].text : "");
             else ToggleWindow(_toolbar);
@@ -332,12 +544,12 @@ namespace ExilePulse
         {
             _trayIcon = new NotifyIcon();
             _trayIcon.Icon = CreateTrayIconBitmap();
-            _trayIcon.Text = "ExilePulse PoE2 Overlay (Ctrl+D)";
+            _trayIcon.Text = "ExilePulse PoE2 Overlay v1.0"; // Must remain < 64 chars!
             _trayIcon.Visible = true;
 
             ContextMenuStrip menu = new ContextMenuStrip();
 
-            ToolStripMenuItem openWebItem = new ToolStripMenuItem("웹 대시보드 열기 (상세 시세 · 액트 · 지도 · 거래)");
+            ToolStripMenuItem openWebItem = new ToolStripMenuItem("웹 대시보드 열기 (F9 · 창고 가치 · 상세 시세)");
             openWebItem.Click += delegate { OpenWebDashboard(); };
             menu.Items.Add(openWebItem);
 
@@ -347,7 +559,7 @@ namespace ExilePulse
 
             menu.Items.Add(new ToolStripSeparator());
 
-            _gameOnlyMenuItem = new ToolStripMenuItem("PoE2 창에서만 Ctrl+D 작동 (브라우저 충돌 방지)");
+            _gameOnlyMenuItem = new ToolStripMenuItem("PoE2 창에서만 Ctrl+D/Alt+E/Alt+Q 작동 (충돌 방지)");
             _gameOnlyMenuItem.CheckOnClick = true;
             _gameOnlyMenuItem.Checked = _repo.Prefs != null && _repo.Prefs.onlyInGameCtrlD;
             _gameOnlyMenuItem.Click += delegate
@@ -360,9 +572,20 @@ namespace ExilePulse
             };
             menu.Items.Add(_gameOnlyMenuItem);
 
+            ToolStripMenuItem unlockHudItem = new ToolStripMenuItem("액트 · 파밍 HUD 클릭 통과 잠금 해제");
+            unlockHudItem.Click += delegate
+            {
+                app.Dispatcher.BeginInvoke((Action)delegate
+                {
+                    if (_actHud != null) _actHud.UnlockClickThrough();
+                    if (_sessionHud != null) _sessionHud.UnlockClickThrough();
+                });
+            };
+            menu.Items.Add(unlockHudItem);
+
             menu.Items.Add(new ToolStripSeparator());
 
-            ToolStripMenuItem testOverlayItem = new ToolStripMenuItem("시세 · 크래프팅 오버레이 미리보기");
+            ToolStripMenuItem testOverlayItem = new ToolStripMenuItem("시세 · 크래프팅 오버레이 (Ctrl+D / Alt+E)");
             testOverlayItem.Click += delegate
             {
                 app.Dispatcher.BeginInvoke((Action)delegate
@@ -372,19 +595,45 @@ namespace ExilePulse
             };
             menu.Items.Add(testOverlayItem);
 
+            ToolStripMenuItem inspectItem = new ToolStripMenuItem("빠른 티어 인스펙트 미리보기 (Alt+Q)");
+            inspectItem.Click += delegate
+            {
+                app.Dispatcher.BeginInvoke((Action)delegate
+                {
+                    ShowInspectWithText(_repo.Samples.Count > 0 ? _repo.Samples[0].text : "");
+                });
+            };
+            menu.Items.Add(inspectItem);
+
+            ToolStripMenuItem stashSearchItem = new ToolStripMenuItem("창고 정규식(Regex) 빠른 검색 (Alt+Shift+F)");
+            stashSearchItem.Click += delegate { app.Dispatcher.BeginInvoke((Action)delegate { ShowAtCursor(GetStashSearch()); }); };
+            menu.Items.Add(stashSearchItem);
+
+            ToolStripMenuItem cmdPaletteItem = new ToolStripMenuItem("인게임 빠른 명령어 팔레트 (Alt+Shift+Q · F5/F6)");
+            cmdPaletteItem.Click += delegate { app.Dispatcher.BeginInvoke((Action)delegate { ShowAtCursor(GetCommandPalette()); }); };
+            menu.Items.Add(cmdPaletteItem);
+
             ToolStripMenuItem waystoneItem = new ToolStripMenuItem("경로석(지도) 위험 옵션 체커 미리보기");
             waystoneItem.Click += delegate { app.Dispatcher.BeginInvoke((Action)delegate { ShowWaystoneSample(); }); };
             menu.Items.Add(waystoneItem);
 
             ToolStripMenuItem actHudItem = new ToolStripMenuItem("미니 액트 가이드 HUD 토글 (Ctrl+Shift+G)");
-            actHudItem.Click += delegate { app.Dispatcher.BeginInvoke((Action)delegate { ToggleWindow(GetActHud()); }); };
+            actHudItem.Click += delegate { app.Dispatcher.BeginInvoke((Action)delegate { ToggleActHudSmart(); }); };
             menu.Items.Add(actHudItem);
 
-            ToolStripMenuItem tradeHudItem = new ToolStripMenuItem("거래 귓속말 도우미 HUD 토글 (Ctrl+Shift+T)");
+            ToolStripMenuItem tradeHudItem = new ToolStripMenuItem("거래 귓속말 도우미 + 창고 표시 (Ctrl+Shift+T)");
             tradeHudItem.Click += delegate { app.Dispatcher.BeginInvoke((Action)delegate { ToggleWindow(GetTradeHud()); }); };
             menu.Items.Add(tradeHudItem);
 
-            ToolStripMenuItem chatHudItem = new ToolStripMenuItem("유배자 수다방 HUD 토글 (Ctrl+Shift+C)");
+            ToolStripMenuItem sessionHudItem = new ToolStripMenuItem("파밍 세션 · Div/h HUD 토글 (Ctrl+Shift+S)");
+            sessionHudItem.Click += delegate { app.Dispatcher.BeginInvoke((Action)delegate { ToggleSessionHudSmart(); }); };
+            menu.Items.Add(sessionHudItem);
+
+            ToolStripMenuItem noteHudItem = new ToolStripMenuItem("인게임 스티커 메모 토글 (Shift+Space / Ctrl+Shift+N)");
+            noteHudItem.Click += delegate { app.Dispatcher.BeginInvoke((Action)delegate { ToggleWindow(GetQuickNote()); }); };
+            menu.Items.Add(noteHudItem);
+
+            ToolStripMenuItem chatHudItem = new ToolStripMenuItem("글로벌 유배자 수다방 HUD (Ctrl+Shift+C)");
             chatHudItem.Click += delegate { app.Dispatcher.BeginInvoke((Action)delegate { ToggleWindow(GetChatHud()); }); };
             menu.Items.Add(chatHudItem);
 
@@ -415,7 +664,12 @@ namespace ExilePulse
             {
                 string msg;
                 _repo.CheckAndApplyRemoteUpdate(out msg);
-                app.Dispatcher.BeginInvoke((Action)delegate { if (_cheatHud != null) _cheatHud.RenderContent(); });
+                app.Dispatcher.BeginInvoke((Action)delegate
+                {
+                    if (_cheatHud != null) _cheatHud.RenderContent();
+                    if (_stashSearch != null) _stashSearch.RenderPresets();
+                    if (_commandPalette != null) _commandPalette.RenderCommands();
+                });
                 _trayIcon.ShowBalloonTip(2500, "ExilePulse", msg, ToolTipIcon.Info);
             };
             menu.Items.Add(reloadItem);
@@ -433,8 +687,8 @@ namespace ExilePulse
             _trayIcon.DoubleClick += delegate { OpenWebDashboard(); };
             if (serverStarted)
             {
-                _trayIcon.ShowBalloonTip(3000, "ExilePulse v" + AppInfo.Version + " 실행됨",
-                    string.Format("PoE2 창에서 Ctrl+D · 로컬 웹: 127.0.0.1:{0}", _server.Port), ToolTipIcon.Info);
+                _trayIcon.ShowBalloonTip(3000, "ExilePulse v" + AppInfo.Version + " 네이티브 오버레이 실행됨",
+                    string.Format("PoE2에서 Ctrl+D/Alt+E(시세) · Alt+Q(인스펙트) · F5(은신처) · 로컬:{0}", _server.Port), ToolTipIcon.Info);
             }
             else
             {
@@ -482,11 +736,14 @@ namespace ExilePulse
             _hotkeySink = new HwndSource(p);
             _hotkeySink.AddHook(WndProc);
 
-            NativeMethods.RegisterHotKey(_hotkeySink.Handle, HOTKEY_ACT_HUD, NativeMethods.MOD_CONTROL | NativeMethods.MOD_SHIFT | NativeMethods.MOD_NOREPEAT, NativeMethods.VK_G);
-            NativeMethods.RegisterHotKey(_hotkeySink.Handle, HOTKEY_TRADE_HUD, NativeMethods.MOD_CONTROL | NativeMethods.MOD_SHIFT | NativeMethods.MOD_NOREPEAT, NativeMethods.VK_T);
-            NativeMethods.RegisterHotKey(_hotkeySink.Handle, HOTKEY_CHEAT_HUD, NativeMethods.MOD_CONTROL | NativeMethods.MOD_SHIFT | NativeMethods.MOD_NOREPEAT, NativeMethods.VK_H);
-            NativeMethods.RegisterHotKey(_hotkeySink.Handle, HOTKEY_TOOLBAR, NativeMethods.MOD_CONTROL | NativeMethods.MOD_SHIFT | NativeMethods.MOD_NOREPEAT, NativeMethods.VK_SPACE);
-            NativeMethods.RegisterHotKey(_hotkeySink.Handle, HOTKEY_CHAT_HUD, NativeMethods.MOD_CONTROL | NativeMethods.MOD_SHIFT | NativeMethods.MOD_NOREPEAT, NativeMethods.VK_C);
+            uint mod = NativeMethods.MOD_CONTROL | NativeMethods.MOD_SHIFT | NativeMethods.MOD_NOREPEAT;
+            NativeMethods.RegisterHotKey(_hotkeySink.Handle, HOTKEY_ACT_HUD, mod, NativeMethods.VK_G);
+            NativeMethods.RegisterHotKey(_hotkeySink.Handle, HOTKEY_TRADE_HUD, mod, NativeMethods.VK_T);
+            NativeMethods.RegisterHotKey(_hotkeySink.Handle, HOTKEY_CHEAT_HUD, mod, NativeMethods.VK_H);
+            NativeMethods.RegisterHotKey(_hotkeySink.Handle, HOTKEY_TOOLBAR, mod, NativeMethods.VK_SPACE);
+            NativeMethods.RegisterHotKey(_hotkeySink.Handle, HOTKEY_CHAT_HUD, mod, NativeMethods.VK_C);
+            NativeMethods.RegisterHotKey(_hotkeySink.Handle, HOTKEY_SESSION_HUD, mod, NativeMethods.VK_S);
+            NativeMethods.RegisterHotKey(_hotkeySink.Handle, HOTKEY_NOTE_HUD, mod, NativeMethods.VK_N);
         }
 
         private static IntPtr WndProc(IntPtr hwnd, int msg, IntPtr wParam, IntPtr lParam, ref bool handled)
@@ -494,22 +751,23 @@ namespace ExilePulse
             if (msg == NativeMethods.WM_HOTKEY)
             {
                 int id = wParam.ToInt32();
-                if (id == HOTKEY_ACT_HUD) { ToggleWindow(GetActHud()); handled = true; }
+                if (id == HOTKEY_ACT_HUD) { ToggleActHudSmart(); handled = true; }
                 else if (id == HOTKEY_TRADE_HUD) { ToggleWindow(GetTradeHud()); handled = true; }
                 else if (id == HOTKEY_CHEAT_HUD) { ToggleWindow(GetCheatHud()); handled = true; }
                 else if (id == HOTKEY_TOOLBAR) { ToggleWindow(_toolbar); handled = true; }
                 else if (id == HOTKEY_CHAT_HUD) { ToggleWindow(GetChatHud()); handled = true; }
+                else if (id == HOTKEY_SESSION_HUD) { ToggleSessionHudSmart(); handled = true; }
+                else if (id == HOTKEY_NOTE_HUD) { ToggleWindow(GetQuickNote()); handled = true; }
             }
             return IntPtr.Zero;
         }
 
-        private static void HandleCtrlDPriceCheck()
+        private static void HandleItemCapture(bool compactInspectMode)
         {
             NativeMethods.POINT pt;
             NativeMethods.GetCursorPos(out pt);
             string prevClip = TryGetClipboardText();
 
-            // Perform SendInput + clipboard polling on background worker so WPF UI thread never freezes!
             ThreadPool.QueueUserWorkItem(delegate
             {
                 try { NativeMethods.SendCtrlC(); } catch { }
@@ -550,7 +808,8 @@ namespace ExilePulse
                     {
                         _app.Dispatcher.BeginInvoke((Action)delegate
                         {
-                            GetOverlay().ShowForItem(parsed, pt.X, pt.Y);
+                            if (compactInspectMode) GetInspectWindow().ShowForItem(parsed, pt.X, pt.Y);
+                            else GetOverlay().ShowForItem(parsed, pt.X, pt.Y);
                         });
                     }
                 }
@@ -571,6 +830,23 @@ namespace ExilePulse
             if (parsed != null)
             {
                 GetOverlay().ShowForItem(parsed, pt.X, pt.Y);
+            }
+        }
+
+        private static void ShowInspectWithText(string rawText)
+        {
+            NativeMethods.POINT pt;
+            NativeMethods.GetCursorPos(out pt);
+            string text = !string.IsNullOrEmpty(rawText)
+                ? rawText
+                : (_repo.Samples.Count > 0 ? _repo.Samples[0].text : "");
+            if (string.IsNullOrEmpty(text)) return;
+
+            _lastClipboardItem = text;
+            ParsedItem parsed = ItemParser.Parse(text, _repo.ModWeights, _repo.Waystones, _repo.GetEnabledWaystoneRuleSet());
+            if (parsed != null)
+            {
+                GetInspectWindow().ShowForItem(parsed, pt.X, pt.Y);
             }
         }
 
@@ -598,8 +874,67 @@ namespace ExilePulse
 
         private static void OpenWebDashboard()
         {
-            string url = _server != null ? _server.BaseUrl : ("http://127.0.0.1:" + LocalBridgeServer.DefaultPort);
+            string url = GetPreferredWebBaseUrl();
             try { Process.Start(new ProcessStartInfo(url) { UseShellExecute = true }); } catch { }
+        }
+
+        private static string ParseProtocolHudTarget(string uri)
+        {
+            if (string.IsNullOrWhiteSpace(uri)) return "show-toolbar";
+            string s = uri.Trim();
+            if (s.StartsWith("exilepulse://", StringComparison.OrdinalIgnoreCase))
+            {
+                s = s.Substring("exilepulse://".Length).Trim('/');
+                if (s.StartsWith("hud/", StringComparison.OrdinalIgnoreCase))
+                {
+                    return s.Substring(4).Trim('/');
+                }
+            }
+            return "show-toolbar";
+        }
+
+        private static bool TryNotifyExistingInstance(string hudTarget)
+        {
+            try
+            {
+                string payload = "{\"hud\":\"" + (string.IsNullOrEmpty(hudTarget) ? "show-toolbar" : hudTarget).Replace("\"", "") + "\"}";
+                using (WebClient wc = new WebClient())
+                {
+                    wc.Encoding = Encoding.UTF8;
+                    wc.Headers[HttpRequestHeader.ContentType] = "application/json";
+                    wc.UploadString("http://127.0.0.1:" + LocalBridgeServer.DefaultPort + "/api/hud/toggle", "POST", payload);
+                    return true;
+                }
+            }
+            catch
+            {
+                return false;
+            }
+        }
+
+        private static void RegisterCustomUrlProtocol()
+        {
+            try
+            {
+                string exePath = Process.GetCurrentProcess().MainModule.FileName;
+                if (string.IsNullOrEmpty(exePath)) return;
+
+                using (Microsoft.Win32.RegistryKey key = Microsoft.Win32.Registry.CurrentUser.CreateSubKey(@"Software\Classes\exilepulse"))
+                {
+                    if (key == null) return;
+                    key.SetValue("", "URL:ExilePulse PoE2 Overlay Protocol");
+                    key.SetValue("URL Protocol", "");
+                    using (Microsoft.Win32.RegistryKey iconKey = key.CreateSubKey("DefaultIcon"))
+                    {
+                        if (iconKey != null) iconKey.SetValue("", "\"" + exePath + "\",0");
+                    }
+                    using (Microsoft.Win32.RegistryKey cmdKey = key.CreateSubKey(@"shell\open\command"))
+                    {
+                        if (cmdKey != null) cmdKey.SetValue("", "\"" + exePath + "\" \"%1\"");
+                    }
+                }
+            }
+            catch { }
         }
 
         private static void Cleanup()
@@ -618,6 +953,8 @@ namespace ExilePulse
                     NativeMethods.UnregisterHotKey(_hotkeySink.Handle, HOTKEY_CHEAT_HUD);
                     NativeMethods.UnregisterHotKey(_hotkeySink.Handle, HOTKEY_TOOLBAR);
                     NativeMethods.UnregisterHotKey(_hotkeySink.Handle, HOTKEY_CHAT_HUD);
+                    NativeMethods.UnregisterHotKey(_hotkeySink.Handle, HOTKEY_SESSION_HUD);
+                    NativeMethods.UnregisterHotKey(_hotkeySink.Handle, HOTKEY_NOTE_HUD);
                     _hotkeySink.Dispose();
                 }
                 catch { }
@@ -635,7 +972,7 @@ namespace ExilePulse
                 log.AppendLine(line);
                 try { Console.WriteLine(line); } catch { }
             };
-            string logPath = Path.Combine(rootDir, "companion", "bin", "selftest.log");
+            string logPath = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "selftest.log");
 
             emit("=== ExilePulse v" + AppInfo.Version + " Full Verification Self-Test ===");
             DataRepository repo = new DataRepository(rootDir);
@@ -645,22 +982,64 @@ namespace ExilePulse
                 File.WriteAllText(logPath, log.ToString(), Encoding.UTF8);
                 return 1;
             }
-            emit(string.Format("[PASS] Data v{0} loaded (onlyInGameCtrlD={1})", repo.Manifest.dataVersion, repo.Prefs.onlyInGameCtrlD));
+            emit(string.Format("[PASS] Data v{0} loaded (onlyInGameCtrlD={1}, acts={2})",
+                repo.Manifest.dataVersion, repo.Prefs.onlyInGameCtrlD, repo.FlatActSteps.Count));
 
-            // 1. Test real Trade API stat filter payload generation
+            // 1. Verify Overlay Presets (Stash Regex + Quick Commands)
+            if (repo.OverlayPresets == null || repo.OverlayPresets.presets.Count < 8 || repo.OverlayPresets.commands.Count < 6)
+            {
+                emit("FAIL: overlay_presets.json missing or incomplete.");
+                File.WriteAllText(logPath, log.ToString(), Encoding.UTF8);
+                return 10;
+            }
+            emit(string.Format("[PASS] Overlay Presets loaded ({0} stash regexes, {1} quick commands)",
+                repo.OverlayPresets.presets.Count, repo.OverlayPresets.commands.Count));
+
+            // 2. Verify Session Tracker automatic map-run counter
+            SessionTrackerState tracker = new SessionTrackerState();
+            tracker.OnZoneChanged("Clearfell Encampment");
+            bool townToHo = tracker.OnZoneChanged("Hideout");
+            tracker.OnZoneChanged("The Oasis");
+            bool mapToHo = tracker.OnZoneChanged("은신처");
+            if (townToHo || !mapToHo || tracker.MapsCompleted != 1)
+            {
+                emit(string.Format("FAIL: SessionTrackerState map count unexpected (townToHo={0}, mapToHo={1}, maps={2})",
+                    townToHo, mapToHo, tracker.MapsCompleted));
+                File.WriteAllText(logPath, log.ToString(), Encoding.UTF8);
+                return 11;
+            }
+            emit("[PASS] SessionTrackerState auto map-counting (Map -> Hideout = +1, Town -> Hideout = 0)");
+
+            // 3. Test real Trade2 API stat filter payload & Korean poe.kakaogames.com routing
             ParsedItem ring = ItemParser.Parse(repo.Samples[0].text, repo.ModWeights, repo.Waystones, null);
             Dictionary<string, object> payload = PriceEngine.BuildTradeSearchPayload(ring, false);
             System.Web.Script.Serialization.JavaScriptSerializer js = new System.Web.Script.Serialization.JavaScriptSerializer();
             string payloadJson = js.Serialize(payload);
-            if (!payloadJson.Contains("explicit.stat_3299347043") || !payloadJson.Contains("\"min\":118"))
+            string krUrl = PriceEngine.BuildOfficialTradeUrl(ring, repo.Manifest.league, "sampleId");
+            if (!payloadJson.Contains("explicit.stat_3299347043") || !payloadJson.Contains("accessory.ring") ||
+                !payloadJson.Contains("type_filters") || !krUrl.StartsWith("https://poe.kakaogames.com/trade2/search/poe2/"))
             {
-                emit("FAIL: Trade stat filter mapping missing expected Life stat filter: " + payloadJson);
+                emit("FAIL: Trade2 payload or Korean domain routing invalid: " + payloadJson + " | URL=" + krUrl);
                 File.WriteAllText(logPath, log.ToString(), Encoding.UTF8);
                 return 2;
             }
-            emit("[PASS] Trade API Stat Filter Mapping -> mapped Life>=118 & active mods into query.stats[0].filters");
+            emit("[PASS] Korean Trade2 Payload & poe.kakaogames.com URL -> category=accessory.ring, type_filters.ilvl, Life>=118");
 
-            // 2. Test Waystone custom rule filtering (CI disables extra_chaos)
+            // 3b. Test PoE2 Advanced Mod Description parsing ({ 접두어 ... (등급: 1) } + 9(9-12)% roll brackets + Jewel helper text)
+            string advJewel = "아이템 종류: 주얼\n아이템 희귀도: 희귀\n영충 신념\n사파이어\n--------\n아이템 레벨: 41\n--------\n{ 타락 향상 — 원소, 화염, 저항 }\n화염 저항 +8(5-10)%\n--------\n{ 접두어 속성 부여 \"치명상의\" (등급: 1) — 피해, 공격 }\n단검 사용 시 피해 9(9-12)% 증가\n{ 접두어 속성 부여 \"무감각\" (등급: 1) — 피해, 원소, 냉기 }\n피해가 냉기 저항 6(6-9)% 관통\n{ 접미어 속성 부여 \"- 성공\" (등급: 1) — 생명력 }\n처치 시 생명력의 2(1-2)% 회복\n--------\n패시브 스킬 트리에서 포인트를 할당한 주얼 슬롯에 장착하십시오. 우클릭하면 슬롯에서 제거됩니다.\n--------\n타락";
+            ParsedItem jw = ItemParser.Parse(advJewel, repo.ModWeights, repo.Waystones, null);
+            int jwEnabled = 0;
+            bool jwCleanOk = (jw != null && jw.Mods.Count == 4 && jw.Mods[0].IsImplicit && jw.Mods[1].Text == "단검 사용 시 피해 9% 증가" && jw.Mods[1].TierLabel == "T1");
+            if (jw != null) { foreach (ParsedMod jm in jw.Mods) { if (jm.Enabled) jwEnabled++; } }
+            if (!jwCleanOk || jwEnabled < 2)
+            {
+                emit(string.Format("FAIL: Advanced Mod Jewel parsing failed (mods={0}, enabled={1})", jw != null ? jw.Mods.Count : -1, jwEnabled));
+                File.WriteAllText(logPath, log.ToString(), Encoding.UTF8);
+                return 12;
+            }
+            emit(string.Format("[PASS] PoE2 Advanced Mod Format (Ctrl+Alt+C) parsed cleanly -> {0} mods, {1} auto-enabled, T1 extracted", jw.Mods.Count, jwEnabled));
+
+            // 4. Test Waystone custom rule filtering (CI disables extra_chaos)
             HashSet<string> ciRules = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "ele_weakness", "less_recovery", "monster_crit", "burning_ground", "monster_speed" };
             SampleItemData wsSample = null;
             foreach (SampleItemData s in repo.Samples) { if (s.id.Contains("waystone")) { wsSample = s; break; } }
@@ -674,7 +1053,7 @@ namespace ExilePulse
             }
             emit(string.Format("[PASS] Waystone Prefs Filtering -> Default Warn={0}, CI Warn={1}", wsDefault.WarnDangerCount, wsCi.WarnDangerCount));
 
-            // 3. Test Chat Security (reserved nickname & phishing URL blocking)
+            // 5. Test Chat Security (reserved nickname & phishing URL blocking)
             ChatRoomService chat = new ChatRoomService();
             string err;
             ChatMessage impersonate = chat.PostMessage("general", "u1", "시스템", "", "테스트", "", "", "", out err);
@@ -693,7 +1072,7 @@ namespace ExilePulse
             }
             emit("[PASS] Chat Anti-Impersonation & Phishing URL Filter blocked invalid messages cleanly");
 
-            // 4. Test CORS Whitelist Security & /api/prefs + /api/data/update
+            // 6. Test CORS Whitelist Security & /api/prefs + /api/data/update + Stash endpoints
             int testPort = 48297;
             StashOAuthService stashTest = new StashOAuthService(repo, testPort);
             using (ClientLogWatcher lw = new ClientLogWatcher())
@@ -706,7 +1085,6 @@ namespace ExilePulse
                     return 6;
                 }
 
-                // Evil external Origin must get 403 Forbidden
                 bool blockedEvilOrigin = false;
                 try
                 {

@@ -213,20 +213,60 @@ window.ExilePricing = (function () {
     move_speed: 'explicit.stat_2250533757',
     all_res: 'explicit.stat_2901986750',
     chaos_res: 'explicit.stat_2923486259',
+    fire_res: 'explicit.stat_3372524247',
+    cold_res: 'explicit.stat_4220027924',
+    lightning_res: 'explicit.stat_1671376347',
     rarity: 'explicit.stat_3917489142',
     spirit: 'explicit.stat_3981240776',
     phys_pct: 'explicit.stat_1509134228',
-    attack_cast_speed: 'explicit.stat_210067635',
-    skill_level: 'explicit.stat_3261801346',
-    ring_bonus: 'explicit.stat_2241560081'
+    spell_dmg: 'explicit.stat_2974417149',
+    cast_speed: 'explicit.stat_2891184298',
+    attack_speed: 'explicit.stat_681332047',
+    crit_chance: 'explicit.stat_587431675',
+    crit_multi: 'explicit.stat_3556824919',
+    all_attr: 'explicit.stat_1379411836'
   };
+
+  function isKoreanText(str) {
+    return /[\uAC00-\uD7A3]/.test(str || '');
+  }
+
+  function resolveCategoryOption(item) {
+    const cls = (item.itemClass || '').toLowerCase();
+    const bt = (item.baseType || '').toLowerCase();
+    if (cls.includes('반지') || cls.includes('ring') || bt.includes('반지') || bt.includes('ring')) return 'accessory.ring';
+    if (cls.includes('목걸이') || cls.includes('amulet')) return 'accessory.amulet';
+    if (cls.includes('허리띠') || cls.includes('belt')) return 'accessory.belt';
+    if (cls.includes('장화') || cls.includes('boot')) return 'armour.boots';
+    if (cls.includes('장갑') || cls.includes('glove')) return 'armour.gloves';
+    if (cls.includes('투구') || cls.includes('helmet')) return 'armour.helmet';
+    if (cls.includes('갑옷') || cls.includes('body armour')) return 'armour.chest';
+    if (cls.includes('화살통') || cls.includes('quiver')) return 'armour.quiver';
+    if (cls.includes('집중구') || cls.includes('focus')) return 'armour.focus';
+    if (cls.includes('방패') || cls.includes('shield')) return 'armour.shield';
+    if (cls.includes('활') || cls.includes('bow')) return 'weapon.bow';
+    if (cls.includes('석궁') || cls.includes('crossbow')) return 'weapon.crossbow';
+    if (cls.includes('육척봉') || cls.includes('quarterst')) return 'weapon.warstaff';
+    if (cls.includes('마법봉') || cls.includes('wand')) return 'weapon.wand';
+    if (cls.includes('셉터') || cls.includes('sceptre')) return 'weapon.sceptre';
+    if (cls.includes('지팡이') || cls.includes('staff')) return 'weapon.staff';
+    if (cls.includes('주얼') || cls.includes('jewel')) return 'jewel';
+    return null;
+  }
 
   function buildTradeSearchPayload(item) {
     const filters = [];
+    const seen = new Set();
     (item.mods || []).forEach((m) => {
-      if (!m.enabled) return;
-      const statId = KNOWN_RULE_STAT_IDS[m.ruleId];
-      if (!statId) return;
+      if (!m.enabled || m.isImplicit) return;
+      let statId = KNOWN_RULE_STAT_IDS[m.ruleId];
+      if (!statId && m.text) {
+        if (/화염 저항|Fire Resistance/i.test(m.text)) statId = 'explicit.stat_3372524247';
+        else if (/냉기 저항|Cold Resistance/i.test(m.text)) statId = 'explicit.stat_4220027924';
+        else if (/번개 저항|Lightning Resistance/i.test(m.text)) statId = 'explicit.stat_1671376347';
+      }
+      if (!statId || seen.has(statId)) return;
+      seen.add(statId);
       const entry = { id: statId };
       if (m.hasNumericValue && Number(m.minValue) > 0) {
         entry.value = { min: Number(m.minValue) };
@@ -235,23 +275,28 @@ window.ExilePricing = (function () {
     });
 
     const query = {
-      status: { option: 'online' },
+      status: { option: 'available' },
       stats: [{ type: 'and', filters }]
     };
 
+    const typeFilters = {};
+    const cat = resolveCategoryOption(item);
     if (item.rarity === 'Unique' && item.name) {
       query.name = item.name;
-    } else if (item.baseType) {
-      query.type = item.baseType;
+      typeFilters.rarity = { option: 'unique' };
+    } else {
+      if (cat) typeFilters.category = { option: cat };
+      else if (item.baseType) query.type = item.baseType;
+      typeFilters.rarity = { option: 'nonunique' };
+      if (item.itemLevel >= 75) {
+        typeFilters.ilvl = { min: Math.max(1, item.itemLevel - 2) };
+      }
     }
 
-    if (item.itemLevel >= 75) {
-      query.filters = {
-        misc_filters: {
-          filters: { ilvl: { min: Math.max(1, item.itemLevel - 2) } }
-        }
-      };
-    }
+    query.filters = {
+      type_filters: { filters: typeFilters },
+      trade_filters: { filters: { price: { option: 'exalted_divine' } } }
+    };
 
     return {
       query,
@@ -259,10 +304,14 @@ window.ExilePricing = (function () {
     };
   }
 
-  function buildOfficialTradeUrl(item, league) {
+  function buildOfficialTradeUrl(item, league, queryId) {
+    const isKr = isKoreanText(item.rawText || item.name || item.baseType || item.itemClass);
+    const origin = isKr ? 'https://poe.kakaogames.com' : 'https://www.pathofexile.com';
     const lg = encodeURIComponent(league || 'Standard');
-    const q = encodeURIComponent(item.rarity === 'Unique' ? item.name : (item.baseType || item.name));
-    return `https://www.pathofexile.com/trade2/search/poe2/${lg}?q=${q}`;
+    if (queryId) {
+      return `${origin}/trade2/search/poe2/${lg}/${encodeURIComponent(queryId)}`;
+    }
+    return `${origin}/trade2/search/poe2/${lg}`;
   }
 
   return {

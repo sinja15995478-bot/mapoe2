@@ -240,17 +240,44 @@ window.ExileParser = (function () {
 
       if (isMetaSection) continue;
 
+      if (/(?:장착하십시오|우클릭하면|Shift\s*클릭|Place into an allocated|Right click to|Shift click to)/i.test(joined) && sec.length <= 3) {
+        continue;
+      }
+
       if (item.rarity === 'Unique' && i === sections.length - 1 && !/\d/.test(joined) && sec.length <= 4) {
         continue;
       }
 
+      let pendingAffix = null;
+      let pendingImp = false;
+      let pendingTier = null;
+
       for (const line of sec) {
-        if (/^(?:미확인|Unidentified|타락|Corrupted)$/i.test(line)) {
+        if (/^(?:미확인|Unidentified|타락|Corrupted|분열됨|Fractured Item|미러 복제됨|Mirrored)$/i.test(line)) {
           if (/타락|Corrupted/i.test(line)) item.corrupted = true;
           continue;
         }
-        const isImplicit = /\((?:implicit|고정|인챈트|enchant)\)/i.test(line);
-        const cleanText = line.replace(/\s*\((?:implicit|고정|enchant|인챈트|crafted|제작)\)\s*/gi, '').trim();
+        if (/(?:장착하십시오|우클릭하면|Shift\s*클릭|Place into an allocated|Right click to|Shift click to)/i.test(line)) {
+          continue;
+        }
+        if (line.startsWith('{') && line.endsWith('}')) {
+          pendingImp = /타락 향상|고정|인챈트|Implicit|Enchant/i.test(line);
+          if (pendingImp) pendingAffix = 'implicit';
+          else if (/접두어|Prefix/i.test(line)) pendingAffix = 'prefix';
+          else if (/접미어|Suffix/i.test(line)) pendingAffix = 'suffix';
+          else if (/고유|Unique/i.test(line)) pendingAffix = 'unique';
+          else pendingAffix = null;
+          const tm = line.match(/(?:등급|Tier)\s*:\s*(\d+)/i);
+          pendingTier = tm ? ('T' + tm[1]) : null;
+          continue;
+        }
+        const isImplicit = pendingImp || /\((?:implicit|고정|인챈트|enchant)\)/i.test(line);
+        const cleanText = line
+          .replace(/\s*\((?:implicit|고정|enchant|인챈트|crafted|제작|fractured|분열|desecrated|모독|augmented|증폭|unmet)\)\s*/gi, ' ')
+          .replace(/\(\s*-?[0-9]+(?:\.[0-9]+)?\s*[-–~]\s*-?[0-9]+(?:\.[0-9]+)?\s*\)/g, '')
+          .replace(/\s+/g, ' ')
+          .trim();
+        if (!cleanText) continue;
         const { rule, value } = matchRule(cleanText, rules);
 
         const maxSlider = Math.max(Math.ceil(value * 1.45), rule.maxCap || Math.ceil(value * 1.5), 10);
@@ -269,8 +296,8 @@ window.ExileParser = (function () {
           ruleId: rule.id,
           ruleLabel: rule.label,
           category: rule.category,
-          affixType: isImplicit ? 'implicit' : (rule.affixType || 'suffix'),
-          tierLabel: computeTierLabel(value, rule.tiers),
+          affixType: isImplicit ? 'implicit' : (pendingAffix || rule.affixType || 'suffix'),
+          tierLabel: pendingTier || computeTierLabel(value, rule.tiers),
           danger,
           tradeStatId: rule.tradeStatId,
           refValue: rule.refValue || 50,
@@ -281,7 +308,7 @@ window.ExileParser = (function () {
           sliderMin: minSlider,
           sliderMax: maxSlider,
           hasNumericValue: value > 0,
-          enabled: item.rarity === 'Unique' ? value > 0 : Boolean(rule.autoSelect)
+          enabled: item.rarity === 'Unique' ? value > 0 : (!isImplicit && Boolean(rule.autoSelect))
         });
       }
     }
@@ -320,7 +347,17 @@ window.ExileParser = (function () {
         : '고유 아이템 — 신성한 오브(Divine)로 핵심 수치 재굴림 가능';
     }
 
-    if (item.mods.length && !item.mods.some((m) => m.enabled)) {
+    let enabledCnt = item.mods.filter((m) => m.enabled).length;
+    if (!item.isWaystone && enabledCnt < 2) {
+      for (const m of item.mods) {
+        if (enabledCnt >= 3) break;
+        if (!m.enabled && !m.isImplicit && m.hasNumericValue) {
+          m.enabled = true;
+          enabledCnt++;
+        }
+      }
+    }
+    if (item.mods.length && enabledCnt === 0) {
       item.mods[0].enabled = true;
     }
 

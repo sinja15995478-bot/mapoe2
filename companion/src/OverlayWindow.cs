@@ -19,6 +19,12 @@ namespace ExilePulse
         private bool _isPinned;
         private bool _suppressSliderEvents;
         private DateTime _shownAtUtc = DateTime.MinValue;
+        private int _liveLookupGen;
+        private string _lastLiveTradeUrl = "";
+        private System.Windows.Threading.DispatcherTimer _debounceTimer;
+        private CheckBox _exactBaseCheck;
+        private CheckBox _securableCheck;
+        private TextBlock _priceModeLabel;
 
         private Border _rootBorder;
         private Border _topAccentBar;
@@ -67,6 +73,17 @@ namespace ExilePulse
             ResizeMode = ResizeMode.NoResize;
 
             BuildUi();
+
+            _debounceTimer = new System.Windows.Threading.DispatcherTimer();
+            _debounceTimer.Interval = TimeSpan.FromMilliseconds(520);
+            _debounceTimer.Tick += delegate
+            {
+                _debounceTimer.Stop();
+                if (IsVisible && _currentItem != null && !_currentItem.IsWaystone)
+                {
+                    RunOverlayLiveTradeLookup();
+                }
+            };
 
             KeyDown += delegate(object s, KeyEventArgs e)
             {
@@ -160,7 +177,7 @@ namespace ExilePulse
 
             _itemBaseText = new TextBlock
             {
-                Text = "아이템이나 경로석에 커서를 올리고 Ctrl+D를 누르세요",
+                Text = "아이템이나 경로석에 커서를 올리고 Ctrl+D 또는 Alt+E를 누르세요",
                 Foreground = BrushFromHex("#96A0B5"),
                 FontSize = 12,
                 Margin = new Thickness(0, 2, 0, 0)
@@ -280,8 +297,9 @@ namespace ExilePulse
             priceGrid.Children.Add(priceLeft);
 
             StackPanel confBox = new StackPanel { VerticalAlignment = VerticalAlignment.Center, HorizontalAlignment = HorizontalAlignment.Right };
-            confBox.Children.Add(new TextBlock { Text = "신뢰도", Foreground = BrushFromHex("#96A0B5"), FontSize = 10.5, HorizontalAlignment = HorizontalAlignment.Right });
-            _confidenceText = new TextBlock { Text = "--%", Foreground = BrushFromHex("#58D68D"), FontSize = 15, FontWeight = FontWeights.Bold, HorizontalAlignment = HorizontalAlignment.Right };
+            _priceModeLabel = new TextBlock { Text = "조회 대기", Foreground = BrushFromHex("#67D3F5"), FontSize = 10.5, FontWeight = FontWeights.SemiBold, HorizontalAlignment = HorizontalAlignment.Right };
+            confBox.Children.Add(_priceModeLabel);
+            _confidenceText = new TextBlock { Text = "--", Foreground = BrushFromHex("#58D68D"), FontSize = 13.5, FontWeight = FontWeights.Bold, HorizontalAlignment = HorizontalAlignment.Right };
             confBox.Children.Add(_confidenceText);
             _copyBpoButton = MakeMiniButton("~b/o 복사", "#242D42", "#F3CF82");
             _copyBpoButton.Margin = new Thickness(0, 4, 0, 0);
@@ -299,13 +317,42 @@ namespace ExilePulse
             _priceBox.Child = priceGrid;
             mainStack.Children.Add(_priceBox);
 
-            // Quick Roll Presets
+            // Quick Roll Presets + Trade2 Filter Toggles
             _presetPanel = new WrapPanel { Margin = new Thickness(12, 0, 12, 7) };
             _presetPanel.Children.Add(MakePresetButton("자동 핵심", "smart"));
             _presetPanel.Children.Add(MakePresetButton("유사 -15%", "loose"));
             _presetPanel.Children.Add(MakePresetButton("현재 100%", "exact"));
             _presetPanel.Children.Add(MakePresetButton("상위 +10%", "high"));
             _presetPanel.Children.Add(MakePresetButton("전체 해제", "none"));
+
+            _exactBaseCheck = new CheckBox
+            {
+                Content = "동일 베이스",
+                IsChecked = false,
+                Foreground = BrushFromHex("#B8C7E0"),
+                FontSize = 10.5,
+                VerticalAlignment = VerticalAlignment.Center,
+                Margin = new Thickness(6, 2, 6, 2),
+                ToolTip = "체크 시 정확히 같은 베이스 아이템만 검색, 해제 시 같은 부위(예: 반지 전체) 검색"
+            };
+            _exactBaseCheck.Checked += delegate { ScheduleLiveLookup(250); };
+            _exactBaseCheck.Unchecked += delegate { ScheduleLiveLookup(250); };
+            _presetPanel.Children.Add(_exactBaseCheck);
+
+            _securableCheck = new CheckBox
+            {
+                Content = "즉시구매만",
+                IsChecked = false,
+                Foreground = BrushFromHex("#7AE8A8"),
+                FontSize = 10.5,
+                VerticalAlignment = VerticalAlignment.Center,
+                Margin = new Thickness(2, 2, 0, 2),
+                ToolTip = "체크 시 오프라인 즉시구매(인게임 거래소) 매물만 조회"
+            };
+            _securableCheck.Checked += delegate { ScheduleLiveLookup(250); };
+            _securableCheck.Unchecked += delegate { ScheduleLiveLookup(250); };
+            _presetPanel.Children.Add(_securableCheck);
+
             mainStack.Children.Add(_presetPanel);
 
             // Scrollable Mods List
@@ -353,7 +400,7 @@ namespace ExilePulse
 
             Button btnLiveApi = new Button
             {
-                Content = "실시간 API 조회",
+                Content = "실시간 재조회",
                 Height = 30,
                 Background = BrushFromHex("#1A2D3D"),
                 Foreground = BrushFromHex("#67D3F5"),
@@ -369,7 +416,7 @@ namespace ExilePulse
 
             Button btnTrade = new Button
             {
-                Content = "공식 거래소 ↗",
+                Content = "한국 거래소 ↗",
                 Height = 30,
                 Background = BrushFromHex("#222A3D"),
                 Foreground = BrushFromHex("#EEF1F7"),
@@ -382,6 +429,11 @@ namespace ExilePulse
             btnTrade.Click += delegate
             {
                 if (_currentItem == null) return;
+                if (!string.IsNullOrEmpty(_lastLiveTradeUrl))
+                {
+                    OpenUrl(_lastLiveTradeUrl);
+                    return;
+                }
                 string lg = _repo.Manifest != null ? _repo.Manifest.league : "Standard";
                 OpenUrl(PriceEngine.BuildOfficialTradeUrl(_currentItem, lg));
             };
@@ -416,7 +468,7 @@ namespace ExilePulse
 
             _footerStatusText = new TextBlock
             {
-                Text = "ESC 닫기 · 장비는 티어/빈슬롯/시세, 경로석은 위험 옵션 자동 판별",
+                Text = "ESC 닫기 · 슬라이더 위 마우스 휠로 수치 미세조정 · Alt+Q 빠른 인스펙트",
                 Foreground = BrushFromHex("#738099"),
                 FontSize = 10.5,
                 HorizontalAlignment = HorizontalAlignment.Center,
@@ -464,11 +516,17 @@ namespace ExilePulse
         public void ShowForItem(ParsedItem item, int screenX, int screenY)
         {
             _currentItem = item;
+            _lastLiveTradeUrl = "";
             _shownAtUtc = DateTime.UtcNow;
             RenderItemFull();
 
             if (!IsVisible) Show();
             UpdateLayout();
+
+            if (item != null && !item.IsWaystone)
+            {
+                ScheduleLiveLookup(120);
+            }
 
             double dpiX = 1.0, dpiY = 1.0;
             PresentationSource src = PresentationSource.FromVisual(this);
@@ -513,53 +571,122 @@ namespace ExilePulse
             if (parsed != null)
             {
                 _currentItem = parsed;
+                _lastLiveTradeUrl = "";
                 RenderItemFull();
+                if (!parsed.IsWaystone) ScheduleLiveLookup(120);
             }
+        }
+
+        private void ScheduleLiveLookup(int delayMs)
+        {
+            if (_debounceTimer == null) return;
+            _debounceTimer.Stop();
+            _debounceTimer.Interval = TimeSpan.FromMilliseconds(Math.Max(80, delayMs));
+            _debounceTimer.Start();
         }
 
         private void RunOverlayLiveTradeLookup()
         {
             if (_currentItem == null || _currentItem.IsWaystone) return;
             ParsedItem snapshot = _currentItem;
+            int myGen = ++_liveLookupGen;
+            bool exactBase = _exactBaseCheck != null && _exactBaseCheck.IsChecked == true;
+            bool securableOnly = _securableCheck != null && _securableCheck.IsChecked == true;
+            bool isKr = PriceEngine.IsKoreanItem(snapshot);
             string league = _repo.Manifest != null ? _repo.Manifest.league : "Standard";
-            _footerStatusText.Text = "공식 PoE2 Trade API에 현재 옵션 필터로 실시간 조회 중...";
+            CurrenciesData curData = _repo.Currencies;
+
+            _priceModeLabel.Text = isKr ? "한국 거래소 조회 중..." : "공식 거래소 조회 중...";
+            _priceModeLabel.Foreground = BrushFromHex("#67D3F5");
+            _footerStatusText.Text = isKr ? "poe.kakaogames.com 실시간 매물 조회 중..." : "pathofexile.com 실시간 매물 조회 중...";
             _footerStatusText.Foreground = BrushFromHex("#67D3F5");
 
             System.Threading.ThreadPool.QueueUserWorkItem(delegate
             {
-                Dictionary<string, object> payload = PriceEngine.BuildTradeSearchPayload(snapshot, true);
-                Dictionary<string, object> res = PriceEngine.QueryOfficialTradeApi(league, payload);
+                Dictionary<string, object> payload = PriceEngine.BuildTradeSearchPayload(snapshot, true, exactBase, securableOnly);
+                Dictionary<string, object> res = PriceEngine.QueryOfficialTradeApi(league, payload, curData, isKr);
+
                 Dispatcher.BeginInvoke((Action)delegate
                 {
+                    if (myGen != _liveLookupGen) return; // Stale request ignored
+
+                    if (res != null && res.ContainsKey("tradeUrl"))
+                    {
+                        _lastLiveTradeUrl = Convert.ToString(res["tradeUrl"]);
+                    }
+
                     bool ok = res != null && res.ContainsKey("ok") && Convert.ToBoolean(res["ok"]);
                     if (ok && res.ContainsKey("listings"))
                     {
                         List<Dictionary<string, object>> rows = res["listings"] as List<Dictionary<string, object>>;
+                        int total = res.ContainsKey("total") ? Convert.ToInt32(res["total"]) : 0;
+                        string originLbl = res.ContainsKey("originLabel") ? Convert.ToString(res["originLabel"]) : "공식 거래소";
+
+                        _listingsContainer.Children.Clear();
                         if (rows != null && rows.Count > 0)
                         {
-                            _listingsContainer.Children.Clear();
-                            int count = Math.Min(5, rows.Count);
+                            // Update Hero Price with REAL live market median!
+                            if (res.ContainsKey("primaryText"))
+                            {
+                                string pMain = Convert.ToString(res["primaryText"]);
+                                _priceHeroText.Text = pMain;
+                                _priceSubText.Text = res.ContainsKey("secondaryText") ? Convert.ToString(res["secondaryText"]) : "";
+                                _priceRangeText.Text = res.ContainsKey("rangeText") ? Convert.ToString(res["rangeText"]) : "";
+                                _priceModeLabel.Text = "✓ " + originLbl;
+                                _priceModeLabel.Foreground = BrushFromHex("#7AE8A8");
+                                _confidenceText.Text = string.Format("총 {0:N0}건", total);
+                                _confidenceText.Foreground = BrushFromHex("#7AE8A8");
+
+                                if (pMain.EndsWith("Div"))
+                                    _lastBpoTag = "~b/o " + pMain.Replace(" Div", "").Trim() + " divine";
+                                else if (res.ContainsKey("medianEx"))
+                                    _lastBpoTag = "~b/o " + Math.Max(1, Math.Round(Convert.ToDouble(res["medianEx"]))).ToString(CultureInfo.InvariantCulture) + " exalted";
+                            }
+
+                            int count = Math.Min(6, rows.Count);
                             for (int i = 0; i < count; i++)
                             {
                                 Dictionary<string, object> r = rows[i];
                                 Grid row = new Grid { Margin = new Thickness(0, 2, 0, 2) };
-                                row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(86) });
+                                row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(82) });
                                 row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-                                row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(68) });
+                                row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(56) });
 
                                 TextBlock pTxt = new TextBlock { Text = Convert.ToString(r["priceText"]), Foreground = BrushFromHex("#7AE8A8"), FontWeight = FontWeights.Bold, FontSize = 11.5 };
                                 TextBlock sTxt = new TextBlock { Text = Convert.ToString(r["summary"]), Foreground = BrushFromHex("#D6DDEA"), FontSize = 11, TextTrimming = TextTrimming.CharacterEllipsis };
-                                TextBlock tTxt = new TextBlock { Text = Convert.ToString(r["seller"]), Foreground = BrushFromHex("#8A95AC"), FontSize = 10.5, HorizontalAlignment = HorizontalAlignment.Right, TextTrimming = TextTrimming.CharacterEllipsis };
+                                TextBlock tTxt = new TextBlock { Text = Convert.ToString(r["listedAt"]), Foreground = BrushFromHex("#8A95AC"), FontSize = 10.5, HorizontalAlignment = HorizontalAlignment.Right };
                                 Grid.SetColumn(pTxt, 0); Grid.SetColumn(sTxt, 1); Grid.SetColumn(tTxt, 2);
                                 row.Children.Add(pTxt); row.Children.Add(sTxt); row.Children.Add(tTxt);
                                 _listingsContainer.Children.Add(row);
                             }
-                            _footerStatusText.Text = string.Format("✓ 공식 거래소 실시간 매물 {0}건 중 상위 {1}건 표시됨", res.ContainsKey("total") ? res["total"] : count, count);
+                            _listingsHeaderText.Text = string.Format("실시간 {0} 최저가 매물 (상위 {1}건 / 총 {2:N0}건)", originLbl, count, total);
+                            _footerStatusText.Text = string.Format("✓ {0} 실시간 시세 반영 완료 — [한국 거래소 ↗] 클릭 시 동일 필터로 열림", originLbl);
                             _footerStatusText.Foreground = BrushFromHex("#7AE8A8");
                             return;
                         }
+                        else
+                        {
+                            _priceModeLabel.Text = "매물 0건 (참고가)";
+                            _priceModeLabel.Foreground = BrushFromHex("#DFB86B");
+                            _confidenceText.Text = "0건";
+                            _confidenceText.Foreground = BrushFromHex("#DFB86B");
+                            _listingsContainer.Children.Add(new TextBlock
+                            {
+                                Text = "조건 일치 온라인 매물이 없습니다. 옵션 체크를 1~2개 해제하거나 [유사 -15%]를 눌러보세요.",
+                                Foreground = BrushFromHex("#DFB86B"),
+                                FontSize = 11,
+                                TextWrapping = TextWrapping.Wrap,
+                                Margin = new Thickness(2, 4, 2, 4)
+                            });
+                            _footerStatusText.Text = "일치 매물 0건 — 옵션 조건을 완화하면 바로 재조회됩니다";
+                            _footerStatusText.Foreground = BrushFromHex("#DFB86B");
+                            return;
+                        }
                     }
-                    string msg = (res != null && res.ContainsKey("message")) ? Convert.ToString(res["message"]) : "실시간 거래소 응답 제한 — 스마트 시세 유지";
+
+                    string msg = (res != null && res.ContainsKey("message")) ? Convert.ToString(res["message"]) : "실시간 거래소 응답 지연 — 로컬 참고가 유지";
+                    _priceModeLabel.Text = "로컬 참고가";
+                    _priceModeLabel.Foreground = BrushFromHex("#DFB86B");
                     _footerStatusText.Text = msg;
                     _footerStatusText.Foreground = BrushFromHex("#DFB86B");
                 });
@@ -594,6 +721,7 @@ namespace ExilePulse
                 }
             }
             RenderItemFull();
+            if (!_currentItem.IsWaystone) ScheduleLiveLookup(260);
         }
 
         private void RenderItemFull()
@@ -955,6 +1083,18 @@ namespace ExilePulse
                     applyVal(nv);
                 };
 
+                // Mouse wheel over numeric slider row adjusts roll min value smoothly!
+                sliderRow.MouseWheel += delegate(object s, MouseWheelEventArgs e)
+                {
+                    double deltaStep = e.Delta > 0 ? step : -step;
+                    _suppressSliderEvents = true;
+                    double nv = Math.Max(mod.SliderMin, Math.Min(mod.SliderMax, mod.MinValue + deltaStep));
+                    slider.Value = nv;
+                    _suppressSliderEvents = false;
+                    applyVal(nv);
+                    e.Handled = true;
+                };
+
                 Grid.SetColumn(minusBtn, 0);
                 Grid.SetColumn(slider, 1);
                 Grid.SetColumn(plusBtn, 2);
@@ -984,6 +1124,7 @@ namespace ExilePulse
                 }
             }
             UpdatePriceDisplay(eval);
+            ScheduleLiveLookup(520);
         }
 
         private void UpdatePriceDisplay(PriceEvaluation eval)
@@ -991,7 +1132,13 @@ namespace ExilePulse
             _priceHeroText.Text = eval.PrimaryText;
             _priceSubText.Text = eval.SecondaryText;
             _priceRangeText.Text = eval.RangeText;
-            _confidenceText.Text = eval.Confidence + "%";
+            if (_priceModeLabel != null)
+            {
+                _priceModeLabel.Text = "로컬 참고가";
+                _priceModeLabel.Foreground = BrushFromHex("#96A0B5");
+            }
+            _confidenceText.Text = "조회 대기";
+            _confidenceText.Foreground = BrushFromHex("#67D3F5");
 
             if (eval.PrimaryText != null && eval.PrimaryText.EndsWith("Div"))
             {
@@ -1003,27 +1150,13 @@ namespace ExilePulse
             }
 
             _listingsContainer.Children.Clear();
-            int limit = Math.Min(5, eval.Listings.Count);
-            for (int i = 0; i < limit; i++)
+            _listingsContainer.Children.Add(new TextBlock
             {
-                PriceListing l = eval.Listings[i];
-                Grid row = new Grid { Margin = new Thickness(0, 2, 0, 2) };
-                row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(82) });
-                row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-                row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(56) });
-
-                TextBlock pTxt = new TextBlock { Text = l.PriceText, Foreground = BrushFromHex("#F3CF82"), FontWeight = FontWeights.Bold, FontSize = 11.5 };
-                TextBlock sTxt = new TextBlock { Text = l.Summary, Foreground = BrushFromHex("#D6DDEA"), FontSize = 11, TextTrimming = TextTrimming.CharacterEllipsis };
-                TextBlock tTxt = new TextBlock { Text = l.ListedAt, Foreground = BrushFromHex("#8A95AC"), FontSize = 10.5, HorizontalAlignment = HorizontalAlignment.Right };
-
-                Grid.SetColumn(pTxt, 0);
-                Grid.SetColumn(sTxt, 1);
-                Grid.SetColumn(tTxt, 2);
-                row.Children.Add(pTxt);
-                row.Children.Add(sTxt);
-                row.Children.Add(tTxt);
-                _listingsContainer.Children.Add(row);
-            }
+                Text = "한국 공식 거래소(poe.kakaogames.com) 실시간 매물을 불러오는 중입니다...",
+                Foreground = BrushFromHex("#8A95AC"),
+                FontSize = 11,
+                Margin = new Thickness(2, 4, 2, 4)
+            });
         }
 
         private static void OpenUrl(string url)

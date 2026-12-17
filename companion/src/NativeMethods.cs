@@ -20,10 +20,18 @@ namespace ExilePulse
 
         public const uint VK_C = 0x43;
         public const uint VK_D = 0x44;
+        public const uint VK_E = 0x45;
+        public const uint VK_F = 0x46;
         public const uint VK_G = 0x47;
         public const uint VK_H = 0x48;
+        public const uint VK_N = 0x4E;
+        public const uint VK_Q = 0x51;
+        public const uint VK_S = 0x53;
         public const uint VK_T = 0x54;
         public const uint VK_V = 0x56;
+        public const uint VK_F5 = 0x74;
+        public const uint VK_F6 = 0x75;
+        public const uint VK_F9 = 0x78;
         public const uint VK_RETURN = 0x0D;
         public const uint VK_SPACE = 0x20;
         public const uint VK_CONTROL = 0x11;
@@ -201,12 +209,17 @@ namespace ExilePulse
 
         public static void SendCtrlC()
         {
-            INPUT[] inputs = new INPUT[5];
+            // Release any modifier/trigger keys (Ctrl+D, Alt+E, Alt+Q) before cleanly sending Ctrl+C
+            INPUT[] inputs = new INPUT[9];
             inputs[0] = MakeKey((ushort)VK_D, true);
-            inputs[1] = MakeKey((ushort)VK_CONTROL, false);
-            inputs[2] = MakeKey((ushort)VK_C, false);
-            inputs[3] = MakeKey((ushort)VK_C, true);
-            inputs[4] = MakeKey((ushort)VK_CONTROL, true);
+            inputs[1] = MakeKey((ushort)VK_E, true);
+            inputs[2] = MakeKey((ushort)VK_Q, true);
+            inputs[3] = MakeKey((ushort)VK_MENU, true);
+            inputs[4] = MakeKey((ushort)VK_SHIFT, true);
+            inputs[5] = MakeKey((ushort)VK_CONTROL, false);
+            inputs[6] = MakeKey((ushort)VK_C, false);
+            inputs[7] = MakeKey((ushort)VK_C, true);
+            inputs[8] = MakeKey((ushort)VK_CONTROL, true);
             SendInput((uint)inputs.Length, inputs, Marshal.SizeOf(typeof(INPUT)));
         }
 
@@ -236,6 +249,43 @@ namespace ExilePulse
             INPUT[] commit = new INPUT[] { MakeKey((ushort)VK_RETURN, false), MakeKey((ushort)VK_RETURN, true) };
             SendInput((uint)commit.Length, commit, Marshal.SizeOf(typeof(INPUT)));
             return true;
+        }
+
+        public static bool SendStashSearchRegexToPoE()
+        {
+            IntPtr poeHwnd = FindPoE2Window();
+            if (poeHwnd == IntPtr.Zero) return false;
+
+            SetForegroundWindow(poeHwnd);
+            Thread.Sleep(55);
+
+            // Ctrl+F -> Ctrl+V (focuses stash search box & pastes regex — 1 click = 1 search fill)
+            INPUT[] focusSearch = new INPUT[]
+            {
+                MakeKey((ushort)VK_CONTROL, false),
+                MakeKey((ushort)VK_F, false),
+                MakeKey((ushort)VK_F, true),
+                MakeKey((ushort)VK_CONTROL, true)
+            };
+            SendInput((uint)focusSearch.Length, focusSearch, Marshal.SizeOf(typeof(INPUT)));
+            Thread.Sleep(45);
+
+            INPUT[] paste = new INPUT[]
+            {
+                MakeKey((ushort)VK_CONTROL, false),
+                MakeKey((ushort)VK_V, false),
+                MakeKey((ushort)VK_V, true),
+                MakeKey((ushort)VK_CONTROL, true)
+            };
+            SendInput((uint)paste.Length, paste, Marshal.SizeOf(typeof(INPUT)));
+            return true;
+        }
+
+        public static void SetClickThrough(IntPtr hwnd, bool enabled)
+        {
+            int ex = GetWindowLong(hwnd, GWL_EXSTYLE);
+            if (enabled) SetWindowLong(hwnd, GWL_EXSTYLE, ex | WS_EX_TRANSPARENT | WS_EX_TOOLWINDOW);
+            else SetWindowLong(hwnd, GWL_EXSTYLE, (ex & ~WS_EX_TRANSPARENT) | WS_EX_TOOLWINDOW);
         }
 
         private static INPUT MakeKey(ushort vk, bool keyUp)

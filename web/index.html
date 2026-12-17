@@ -27,6 +27,8 @@
     </nav>
 
     <div class="topbar-status">
+      <a id="topDownloadAppBtn" class="btn btn-gold" style="padding:4px 10px;font-size:12px;text-decoration:none" href="https://github.com/sinja15995478-bot/mapoe2/releases/latest/download/ExilePulse_Windows.zip" target="_blank" rel="noopener" title="Windows 초경량 인게임 오버레이(ExilePulse.exe) 다운로드">⬇ PC 오버레이</a>
+      <button id="topLaunchAppBtn" class="btn btn-secondary" style="padding:4px 9px;font-size:12px" type="button" title="이미 PC에 ExilePulse.exe를 받아두었다면 웹에서 바로 실행 (exilepulse://)">⚡ 앱 실행</button>
       <span id="bridgeBadge" class="status-pill offline" title="로컬 ExilePulse.exe 동반 앱 연결 상태">
         <span class="dot"></span>
         <span id="bridgeText">웹 단독 모드</span>
@@ -448,11 +450,30 @@
         <div class="panel-header">
           <div>
             <h2>올인원 인게임 오버레이 HUD 제어 &amp; 핫-업데이트</h2>
-            <p class="muted">Overwolf 없이 가벼운 단일 exe로 통합 미니 툴바·시세/지도·거래 도우미·액트·치트시트 HUD를 모두 제공합니다.</p>
+            <p class="muted">무거운 외부 런타임 없이 초경량 단일 실행 파일 하나로 통합 미니 툴바·실시간 시세/지도·창고 검색·거래 도우미·액트·파밍 세션 HUD를 모두 제공합니다.</p>
           </div>
         </div>
 
         <div class="info-grid">
+          <div class="info-card full-span" style="border-color:rgba(223,184,107,0.45);background:linear-gradient(135deg,rgba(223,184,107,0.08),rgba(103,211,245,0.05))">
+            <h3>⬇ Windows 인게임 오버레이 배포판 (GitHub Releases · 단일 초경량 앱)</h3>
+            <p class="muted" style="margin:4px 0 10px">
+              <code>Ctrl+D</code>/<code>Alt+E</code> 실시간 한국 거래소 시세 · <code>Alt+Q</code> 인스펙트 · <code>Alt+Shift+F</code> 창고 정규식 검색 · <code>F5</code> 은신처 · 거래 위치 표시 · 파밍 <code>Div/h</code> · 액트 클릭 통과 HUD를 PoE2 게임 화면 위에 바로 띄웁니다.
+            </p>
+            <div class="card-actions" style="flex-wrap:wrap;gap:8px">
+              <a id="btnDownloadWindowsZip" class="btn btn-gold" style="text-decoration:none" href="https://github.com/sinja15995478-bot/mapoe2/releases/latest/download/ExilePulse_Windows.zip" target="_blank" rel="noopener">
+                ⬇ Windows 오버레이 다운로드 (ExilePulse_Windows.zip · ~240 KB)
+              </a>
+              <button id="btnLaunchDesktopApp" class="btn btn-secondary" type="button">
+                ⚡ 설치된 PC 앱 바로 실행 (exilepulse://)
+              </button>
+            </div>
+            <div id="appLaunchStatusBox" class="trade-notice hidden" style="margin-top:8px"></div>
+            <p class="muted small" style="margin:8px 0 0">
+              <strong>처음 사용 시 3단계:</strong> ① ZIP 압축 해제 → ② <code>ExilePulse.exe</code> 실행 (Windows 보호 화면이 뜨면 <em>추가 정보 → 실행</em> 1회 클릭) → ③ 이후부터는 이 웹사이트에서 <strong>[⚡ 앱 실행]</strong> 버튼 한 번으로 바로 켜고 자동 연동됩니다.
+            </p>
+          </div>
+
           <div class="info-card">
             <h3>연결 상태 &amp; 동작 설정 (Local Bridge)</h3>
             <div id="companionStatusDetails" class="kv-list"></div>
@@ -482,10 +503,15 @@
             </div>
             <div class="hud-launcher-grid">
               <button class="btn btn-secondary" data-hud="toolbar">통합 미니 툴바 <kbd>Ctrl+Shift+Space</kbd></button>
-              <button class="btn btn-secondary" data-hud="price">시세 · 티어 오버레이 <kbd>Ctrl+D</kbd></button>
-              <button class="btn btn-secondary" data-hud="waystone">위험 경로석 오버레이 테스트</button>
+              <button class="btn btn-secondary" data-hud="price">시세 · 한국 거래소 <kbd>Ctrl+D</kbd></button>
+              <button class="btn btn-secondary" data-hud="inspect">빠른 티어 인스펙트 <kbd>Alt+Q</kbd></button>
+              <button class="btn btn-secondary" data-hud="stash-search">창고 정규식 검색 <kbd>Alt+Shift+F</kbd></button>
+              <button class="btn btn-secondary" data-hud="command">빠른 명령어 · 은신처 <kbd>Alt+Shift+Q</kbd></button>
+              <button class="btn btn-secondary" data-hud="waystone">위험 경로석 오버레이</button>
               <button class="btn btn-secondary" data-hud="act">미니 액트 HUD <kbd>Ctrl+Shift+G</kbd></button>
               <button class="btn btn-secondary" data-hud="trade">거래 귓속말 HUD <kbd>Ctrl+Shift+T</kbd></button>
+              <button class="btn btn-secondary" data-hud="session">파밍 세션 · Div/h <kbd>Ctrl+Shift+S</kbd></button>
+              <button class="btn btn-secondary" data-hud="note">인게임 스티커 메모 <kbd>Shift+Space</kbd></button>
               <button class="btn btn-secondary" data-hud="chat">수다방 HUD <kbd>Ctrl+Shift+C</kbd></button>
               <button class="btn btn-secondary" data-hud="cheat">퀵 치트시트 HUD <kbd>Ctrl+Shift+H</kbd></button>
             </div>
@@ -525,7 +551,7 @@
         <h4>올인원 오버레이 빠른 상태</h4>
         <p id="sideCompanionSummary" class="muted small">로컬 ExilePulse.exe 미감지 — 웹 단독 모드로 동작 중입니다.</p>
         <div class="side-tips">
-          <div>• Overwolf(500~800 MB) 대비 초경량</div>
+          <div>• 무거운 범용 오버레이 대비 초경량</div>
           <div>• 시세·티어·지도·거래·액트·치트시트 통합</div>
           <div>• 메모리 후킹 없음 (GGG ToS 준수)</div>
           <div>• 데이터 버전: <strong id="sideDataVer">--</strong></div>

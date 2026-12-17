@@ -518,24 +518,39 @@
 
     try {
       const payload = window.ExilePricing.buildTradeSearchPayload(state.currentItem);
+      const isKr = /[\uAC00-\uD7A3]/.test((state.currentItem.rawText || '') + (state.currentItem.name || ''));
+      const reqBody = {
+        league: (state.manifest && state.manifest.league) || 'Standard',
+        isKorean: isKr,
+        payload
+      };
+      if (!payload.query.stats[0].filters.length && state.currentItem.rawText) {
+        reqBody.rawText = state.currentItem.rawText;
+      }
       const res = await fetch(BRIDGE_BASE + '/api/trade/search', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          league: (state.manifest && state.manifest.league) || 'Standard',
-          payload
-        })
+        body: JSON.stringify(reqBody)
       });
       const data = await res.json();
+      if (data.tradeUrl) {
+        document.getElementById('btnOpenTradeSite').href = data.tradeUrl;
+      }
       if (data.ok && data.listings && data.listings.length) {
-        document.getElementById('pricingModeBadge').textContent = '공식 Trade API 실시간';
-        notice.textContent = `공식 거래소에서 총 ${data.total}건 중 상위 ${data.listings.length}건을 불러왔습니다.`;
+        const originLbl = data.originLabel || '한국 공식 거래소';
+        document.getElementById('pricingModeBadge').textContent = originLbl + ' 실시간';
+        if (data.primaryText) {
+          document.getElementById('priceHeroMain').textContent = data.primaryText;
+          document.getElementById('priceHeroSub').textContent = data.secondaryText || '';
+          document.getElementById('priceRangeText').textContent = data.rangeText || '';
+        }
+        notice.textContent = `${originLbl}에서 총 ${Number(data.total || 0).toLocaleString()}건 중 상위 ${data.listings.length}건을 불러왔습니다.`;
         renderListings(data.listings);
       } else {
-        notice.textContent = data.message || '공식 거래소 응답이 제한되었거나 일치 매물이 없어 스마트 시세 엔진 결과를 유지합니다.';
+        notice.textContent = data.message || '공식 거래소 응답이 제한되었거나 일치 매물이 없어 로컬 참고가 결과를 유지합니다.';
       }
     } catch (_) {
-      notice.textContent = '로컬 ExilePulse.exe 실행 시 CORS 없이 공식 Trade API 실시간 조회가 활성화됩니다. (현재 스마트 시세 엔진 모드)';
+      notice.textContent = '로컬 ExilePulse.exe 실행 시 CORS 없이 한국 공식 거래소(poe.kakaogames.com) 실시간 조회가 활성화됩니다.';
     }
   }
 
@@ -1647,15 +1662,35 @@
     document.querySelectorAll('button[data-hud]').forEach((btn) => {
       btn.addEventListener('click', () => toggleRemoteHud(btn.getAttribute('data-hud')));
     });
+
+    const topLaunchBtn = document.getElementById('topLaunchAppBtn');
+    if (topLaunchBtn) {
+      topLaunchBtn.addEventListener('click', () => launchDesktopProtocol('launch'));
+    }
+    const compLaunchBtn = document.getElementById('btnLaunchDesktopApp');
+    if (compLaunchBtn) {
+      compLaunchBtn.addEventListener('click', () => launchDesktopProtocol('launch'));
+    }
+    if (state.manifest && state.manifest.downloadUrl) {
+      const topDl = document.getElementById('topDownloadAppBtn');
+      const compDl = document.getElementById('btnDownloadWindowsZip');
+      if (topDl) topDl.href = state.manifest.downloadUrl;
+      if (compDl) compDl.href = state.manifest.downloadUrl;
+    }
   }
 
   async function toggleRemoteHud(hudName) {
     const hudNamesKo = {
       toolbar: '통합 미니 툴바',
-      price: '시세 · 티어 오버레이',
+      price: '시세 · 한국 거래소 오버레이',
+      inspect: '빠른 티어 인스펙트',
+      'stash-search': '창고 정규식 검색',
+      command: '빠른 명령어 팔레트',
       waystone: '위험 경로석 오버레이',
       act: '미니 액트 HUD',
       trade: '거래 귓속말 HUD',
+      session: '파밍 세션 · Div/h HUD',
+      note: '인게임 스티커 메모',
       chat: '수다방 HUD',
       cheat: '퀵 치트시트 HUD'
     };
@@ -1672,11 +1707,37 @@
         box.textContent = `✓ [${hudNamesKo[hudName] || hudName}] 토글 신호를 로컬 ExilePulse.exe에 전달했습니다. (화면 위/우측에 표시됨)`;
       }
     } catch (_) {
-      if (box) {
-        box.classList.remove('hidden');
-        box.textContent = '⚠ 로컬 ExilePulse.exe가 실행 중인 Windows PC에서만 인게임 오버레이 HUD를 띄울 수 있습니다.';
-      }
+      launchDesktopProtocol('hud/' + encodeURIComponent(hudName));
     }
+  }
+
+  function launchDesktopProtocol(pathSuffix) {
+    const statusBox = document.getElementById('appLaunchStatusBox') || document.getElementById('updateStatusBox');
+    const targetUri = 'exilepulse://' + (pathSuffix || 'launch');
+    if (statusBox) {
+      statusBox.classList.remove('hidden');
+      statusBox.textContent = `⚡ PC의 ExilePulse.exe 실행을 요청했습니다 (${targetUri})... 브라우저 확인 팝업이 뜨면 [열기]를 눌러주세요.`;
+    }
+    try {
+      window.location.href = targetUri;
+    } catch (_) {}
+
+    let checks = 0;
+    const poll = setInterval(async () => {
+      checks++;
+      await pollBridgeStatus();
+      if (state.bridgeOnline) {
+        clearInterval(poll);
+        if (statusBox) {
+          statusBox.textContent = '✓ ExilePulse.exe가 실행되어 웹사이트와 실시간 연결되었습니다!';
+        }
+      } else if (checks >= 6) {
+        clearInterval(poll);
+        if (statusBox) {
+          statusBox.textContent = 'PC에 아직 ExilePulse.exe가 없거나 최초 실행 전입니다. 왼쪽 [⬇ Windows 오버레이 다운로드] 버튼으로 받은 뒤 한 번 실행해 주세요.';
+        }
+      }
+    }, 850);
   }
 
   async function pollBridgeStatus() {
@@ -1689,6 +1750,10 @@
       badge.classList.remove('offline');
       badge.classList.add('online');
       text.textContent = `오버레이 연결됨 (${info.memoryMb} MB)`;
+      const topDl = document.getElementById('topDownloadAppBtn');
+      const topLaunch = document.getElementById('topLaunchAppBtn');
+      if (topDl) topDl.classList.add('hidden');
+      if (topLaunch) topLaunch.classList.add('hidden');
       document.getElementById('sideCompanionSummary').textContent =
         `ExilePulse.exe 실행 중 · 현재 메모리 ${info.memoryMb} MB · 통합 미니 툴바 및 핫키 활성`;
 
@@ -1716,6 +1781,10 @@
       badge.classList.remove('online');
       badge.classList.add('offline');
       text.textContent = '웹 단독 모드';
+      const topDl = document.getElementById('topDownloadAppBtn');
+      const topLaunch = document.getElementById('topLaunchAppBtn');
+      if (topDl) topDl.classList.remove('hidden');
+      if (topLaunch) topLaunch.classList.remove('hidden');
       renderCompanionDetails(null);
     }
   }

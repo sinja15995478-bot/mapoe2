@@ -6,7 +6,7 @@ namespace ExilePulse
 {
     public class ChatMessage
     {
-        public int id { get; set; }
+        public long id { get; set; }
         public string channel { get; set; }
         public string nickname { get; set; }
         public string classTag { get; set; }

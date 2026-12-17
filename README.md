@@ -4,7 +4,7 @@
 * **공용 실시간 수다방:** Cloudflare Workers Durable Objects (WebSocket + 영구 스토리지) 연동 완료
 * **자동 시세 갱신:** GitHub Actions 6시간 주기 `poe.ninja` PoE2 시세 자동 동기화 (`.github/workflows/update-prices.yml`)
 
-Overwolf의 무거운 런타임·DLL 인젝션 없이, **무설치 웹 `📌 항상 위(PiP)` 게임 오버레이** + **선택형 ~170 KB 초경량 Windows 동반 앱(`ExilePulse.exe`)** + **제로 재설치 핫-업데이트 JSON 데이터(`data/`)**로 구성된 Path of Exile 2 비공식 팬 툴입니다.
+무거운 별도 오버레이 플랫폼·DLL 인젝션 없이, **무설치 웹 `📌 항상 위(PiP)` 게임 오버레이** + **초경량 단일 Windows 앱(`ExilePulse.exe`)** + **제로 재설치 핫-업데이트 JSON 데이터(`data/`)**로 구성된 Path of Exile 2 비공식 팬 툴입니다.
 
 ---
 

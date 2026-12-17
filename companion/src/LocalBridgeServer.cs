@@ -455,9 +455,24 @@ namespace ExilePulse
                     string body = ReadBody(req);
                     JavaScriptSerializer js = new JavaScriptSerializer();
                     Dictionary<string, object> reqObj = js.Deserialize<Dictionary<string, object>>(body);
-                    string league = reqObj != null && reqObj.ContainsKey("league") ? Convert.ToString(reqObj["league"]) : "Standard";
-                    object payload = reqObj != null && reqObj.ContainsKey("payload") ? reqObj["payload"] : new Dictionary<string, object>();
-                    Dictionary<string, object> apiRes = PriceEngine.QueryOfficialTradeApi(league, payload);
+                    string league = reqObj != null && reqObj.ContainsKey("league") ? Convert.ToString(reqObj["league"]) : (_repo.Manifest != null ? _repo.Manifest.league : "Standard");
+                    bool preferKr = true;
+                    if (reqObj != null && reqObj.ContainsKey("isKorean") && reqObj["isKorean"] != null)
+                        preferKr = Convert.ToBoolean(reqObj["isKorean"]);
+
+                    object payload;
+                    if (reqObj != null && reqObj.ContainsKey("rawText") && !string.IsNullOrWhiteSpace(Convert.ToString(reqObj["rawText"])))
+                    {
+                        ParsedItem parsed = ItemParser.Parse(Convert.ToString(reqObj["rawText"]), _repo.ModWeights, _repo.Waystones, _repo.GetEnabledWaystoneRuleSet());
+                        preferKr = PriceEngine.IsKoreanItem(parsed);
+                        payload = PriceEngine.BuildTradeSearchPayload(parsed, true, false, false);
+                    }
+                    else
+                    {
+                        payload = reqObj != null && reqObj.ContainsKey("payload") ? reqObj["payload"] : new Dictionary<string, object>();
+                    }
+
+                    Dictionary<string, object> apiRes = PriceEngine.QueryOfficialTradeApi(league, payload, _repo.Currencies, preferKr);
                     WriteJson(resp, apiRes);
                     return;
                 }
