@@ -91,6 +91,15 @@ export class LoungeRoom {
       return new Response(JSON.stringify({ ok: false, error: 'Origin not allowed' }), { status: 403, headers });
     }
 
+    if (url.pathname === '/' || url.pathname === '/health') {
+      return new Response(JSON.stringify({
+        ok: true,
+        service: 'ExilePulse Lounge Chat',
+        status: 'running',
+        onlineCount: this.touch('')
+      }), { headers });
+    }
+
     // Hibernatable WebSocket endpoint for near-zero idle cost
     if (url.pathname === '/ws' && request.headers.get('Upgrade') === 'websocket') {
       const pair = new WebSocketPair();

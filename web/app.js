@@ -1566,14 +1566,21 @@
         try {
           const msg = JSON.parse(ev.data);
           if (msg.type === 'message' && msg.data && msg.data.channel === state.chatChannel) {
-            state.chatMessages.push(msg.data);
-            renderChatMessages(true);
+            if (!state.chatMessages.some((m) => m.id === msg.data.id)) {
+              state.chatMessages.push(msg.data);
+              renderChatMessages(true);
+            }
           } else if (msg.type === 'online' && typeof msg.count === 'number') {
             document.getElementById('chatOnlineCount').textContent = msg.count;
           }
         } catch (_) {}
       };
-      ws.onclose = () => { state.chatWs = null; };
+      ws.onclose = () => {
+        state.chatWs = null;
+        if (!document.hidden) {
+          setTimeout(connectRemoteChatWebSocket, 5000);
+        }
+      };
     } catch (_) {}
   }
 

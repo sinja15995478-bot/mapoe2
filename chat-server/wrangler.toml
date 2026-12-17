@@ -2,6 +2,9 @@ name = "exilepulse-lounge-chat"
 main = "worker.js"
 compatibility_date = "2026-01-01"
 
+[vars]
+ALLOWED_ORIGINS = "https://sinja15995478-bot.github.io,http://127.0.0.1:48290,http://localhost:48290"
+
 [durable_objects]
 bindings = [
   { name = "LOUNGE_ROOM", class_name = "LoungeRoom" }
