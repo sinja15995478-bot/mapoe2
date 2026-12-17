@@ -1,309 +1,302 @@
 {
-    "baseCurrency":  "exalted",
-    "divineToExalted":  203.8,
-    "updatedAt":  "2026-12-17T16:32:22+09:00",
-    "rates":  [
-                  {
-                      "id":  "divine",
-                      "nameKo":  "신성한 오브",
-                      "nameEn":  "Divine Orb",
-                      "short":  "Div",
-                      "exaltedValue":  203.8,
-                      "change24h":  0,
-                      "sparkline":  [
-                                        134,
-                                        136,
-                                        139,
-                                        141,
-                                        143,
-                                        145,
-                                        203.8
-                                    ],
-                      "color":  "#f5c56b"
-                  },
-                  {
-                      "id":  "exalted",
-                      "nameKo":  "엑잘티드 오브",
-                      "nameEn":  "Exalted Orb",
-                      "short":  "Ex",
-                      "exaltedValue":  1,
-                      "change24h":  0,
-                      "sparkline":  [
-                                        1,
-                                        1,
-                                        1,
-                                        1,
-                                        1,
-                                        1,
-                                        1
-                                    ],
-                      "color":  "#e2b270"
-                  },
-                  {
-                      "id":  "chaos",
-                      "nameKo":  "카오스 오브",
-                      "nameEn":  "Chaos Orb",
-                      "short":  "Chaos",
-                      "exaltedValue":  6.91,
-                      "change24h":  -46,
-                      "sparkline":  [
-                                        2.55,
-                                        2.5,
-                                        2.48,
-                                        2.45,
-                                        2.42,
-                                        2.4,
-                                        6.91
-                                    ],
-                      "color":  "#b992ff"
-                  },
-                  {
-                      "id":  "annul",
-                      "nameKo":  "소멸의 오브",
-                      "nameEn":  "Orb of Annulment",
-                      "short":  "Annul",
-                      "exaltedValue":  41.15,
-                      "change24h":  -16.6,
-                      "sparkline":  [
-                                        8.8,
-                                        9.0,
-                                        9.1,
-                                        9.2,
-                                        9.4,
-                                        9.5,
-                                        41.15
-                                    ],
-                      "color":  "#7ecbff"
-                  },
-                  {
-                      "id":  "chance",
-                      "nameKo":  "기회의 오브",
-                      "nameEn":  "Orb of Chance",
-                      "short":  "Chance",
-                      "exaltedValue":  25.21,
-                      "change24h":  -1,
-                      "sparkline":  [
-                                        6.9,
-                                        7.0,
-                                        7.0,
-                                        7.1,
-                                        7.15,
-                                        7.2,
-                                        25.21
-                                    ],
-                      "color":  "#ff9e5e"
-                  },
-                  {
-                      "id":  "vaal",
-                      "nameKo":  "바알 오브",
-                      "nameEn":  "Vaal Orb",
-                      "short":  "Vaal",
-                      "exaltedValue":  1.66,
-                      "change24h":  0.4,
-                      "sparkline":  [
-                                        0.44,
-                                        0.44,
-                                        0.43,
-                                        0.43,
-                                        0.42,
-                                        0.42,
-                                        1.66
-                                    ],
-                      "color":  "#ff5d6c"
-                  },
-                  {
-                      "id":  "alch",
-                      "nameKo":  "연금술의 오브",
-                      "nameEn":  "Orb of Alchemy",
-                      "short":  "Alch",
-                      "exaltedValue":  1.05,
-                      "change24h":  -53,
-                      "sparkline":  [
-                                        0.27,
-                                        0.28,
-                                        0.28,
-                                        0.27,
-                                        0.28,
-                                        0.28,
-                                        1.05
-                                    ],
-                      "color":  "#d6be7a"
-                  },
-                  {
-                      "id":  "greater_jeweller",
-                      "nameKo":  "상급 쥬얼러 오브",
-                      "nameEn":  "Greater Jeweller\u0027s Orb",
-                      "short":  "G.Jewel",
-                      "exaltedValue":  4.08,
-                      "change24h":  -31,
-                      "sparkline":  [
-                                        41,
-                                        40.5,
-                                        40,
-                                        39.2,
-                                        38.5,
-                                        38,
-                                        4.08
-                                    ],
-                      "color":  "#6fe3b5"
-                  },
-                  {
-                      "id":  "perfect_jeweller",
-                      "nameKo":  "완벽한 쥬얼러 오브",
-                      "nameEn":  "Perfect Jeweller\u0027s Orb",
-                      "short":  "P.Jewel",
-                      "exaltedValue":  182.18,
-                      "change24h":  34.1,
-                      "sparkline":  [
-                                        270,
-                                        276,
-                                        280,
-                                        285,
-                                        290,
-                                        295,
-                                        182.18
-                                    ],
-                      "color":  "#4ff2d2"
-                  },
-                  {
-                      "id":  "mirror",
-                      "nameKo":  "칼란드라의 거울",
-                      "nameEn":  "Mirror of Kalandra",
-                      "short":  "Mirror",
-                      "exaltedValue":  192366.82,
-                      "change24h":  322.7,
-                      "sparkline":  [
-                                        90200,
-                                        91000,
-                                        92100,
-                                        93000,
-                                        93800,
-                                        94250,
-                                        192366.82
-                                    ],
-                      "color":  "#9be7ff"
-                  }
-              ],
-    "uniqueBaselines":  {
-                            "Ingenuity":  {
-                                              "nameKo":  "기발함",
-                                              "baseEx":  1850,
-                                              "keyStat":  "반지 보너스",
-                                              "minKey":  40,
-                                              "maxKey":  80,
-                                              "exponent":  3.4
-                                          },
-                            "기발함":  {
-                                        "nameKo":  "기발함",
-                                        "baseEx":  1850,
-                                        "keyStat":  "반지 보너스",
-                                        "minKey":  40,
-                                        "maxKey":  80,
-                                        "exponent":  3.4
-                                    },
-                            "Headhunter":  {
-                                               "nameKo":  "헤드헌터",
-                                               "baseEx":  4200,
-                                               "keyStat":  "힘",
-                                               "minKey":  40,
-                                               "maxKey":  60,
-                                               "exponent":  1.6
-                                           },
-                            "헤드헌터":  {
-                                         "nameKo":  "헤드헌터",
-                                         "baseEx":  4200,
-                                         "keyStat":  "힘",
-                                         "minKey":  40,
-                                         "maxKey":  60,
-                                         "exponent":  1.6
-                                     },
-                            "Astramentis":  {
-                                                "nameKo":  "아스트라멘티스",
-                                                "baseEx":  11500,
-                                                "keyStat":  "모든 능력치",
-                                                "minKey":  80,
-                                                "maxKey":  100,
-                                                "exponent":  2.8
-                                            },
-                            "아스트라멘티스":  {
-                                            "nameKo":  "아스트라멘티스",
-                                            "baseEx":  11500,
-                                            "keyStat":  "모든 능력치",
-                                            "minKey":  80,
-                                            "maxKey":  100,
-                                            "exponent":  2.8
-                                        },
-                            "Howa":  {
-                                         "nameKo":  "지혜와 행동의 손길",
-                                         "baseEx":  420,
-                                         "keyStat":  "번개 피해",
-                                         "minKey":  1,
-                                         "maxKey":  12,
-                                         "exponent":  2.2
-                                     },
-                            "Hand of Wisdom and Action":  {
-                                                              "nameKo":  "지혜와 행동의 손길",
-                                                              "baseEx":  420,
-                                                              "keyStat":  "번개 피해",
-                                                              "minKey":  1,
-                                                              "maxKey":  12,
-                                                              "exponent":  2.2
-                                                          },
-                            "지혜와 행동의 손길":  {
-                                               "nameKo":  "지혜와 행동의 손길",
-                                               "baseEx":  420,
-                                               "keyStat":  "번개 피해",
-                                               "minKey":  1,
-                                               "maxKey":  12,
-                                               "exponent":  2.2
-                                           },
-                            "Temporalis":  {
-                                               "nameKo":  "템포랄리스",
-                                               "baseEx":  18000,
-                                               "keyStat":  "재사용 대기시간",
-                                               "minKey":  2.0,
-                                               "maxKey":  4.0,
-                                               "exponent":  3.2
-                                           },
-                            "템포랄리스":  {
-                                          "nameKo":  "템포랄리스",
-                                          "baseEx":  18000,
-                                          "keyStat":  "재사용 대기시간",
-                                          "minKey":  2.0,
-                                          "maxKey":  4.0,
-                                          "exponent":  3.2
-                                      },
-                            "Dream Fragments":  {
-                                                    "nameKo":  "꿈의 조각",
-                                                    "baseEx":  3800,
-                                                    "keyStat":  "최대 마나",
-                                                    "minKey":  15,
-                                                    "maxKey":  20,
-                                                    "exponent":  2.3
-                                                },
-                            "꿈의 조각":  {
-                                          "nameKo":  "꿈의 조각",
-                                          "baseEx":  3800,
-                                          "keyStat":  "최대 마나",
-                                          "minKey":  15,
-                                          "maxKey":  20,
-                                          "exponent":  2.3
-                                      },
-                            "Pillar of the Caged God":  {
-                                                            "nameKo":  "갇힌 신의 기둥",
-                                                            "baseEx":  12,
-                                                            "keyStat":  "공격 속도",
-                                                            "minKey":  1,
-                                                            "maxKey":  2,
-                                                            "exponent":  1.8
-                                                        },
-                            "갇힌 신의 기둥":  {
-                                             "nameKo":  "갇힌 신의 기둥",
-                                             "baseEx":  12,
-                                             "keyStat":  "공격 속도",
-                                             "minKey":  1,
-                                             "maxKey":  2,
-                                             "exponent":  1.8
-                                         }
-                        }
+  "baseCurrency": "exalted",
+  "divineToExalted": 210.8,
+  "updatedAt": "2026-12-17T21:36:12+09:00",
+  "rates": [
+    {
+      "id": "divine",
+      "nameKo": "신성한 오브",
+      "nameEn": "Divine Orb",
+      "short": "Div",
+      "exaltedValue": 210.8,
+      "change24h": 0.0,
+      "sparkline": [
+        136,
+        139,
+        141,
+        143,
+        145,
+        203.8,
+        210.8
+      ],
+      "color": "#f5c56b"
+    },
+    {
+      "id": "exalted",
+      "nameKo": "엑잘티드 오브",
+      "nameEn": "Exalted Orb",
+      "short": "Ex",
+      "exaltedValue": 1.0,
+      "change24h": 0.0,
+      "sparkline": [
+        1,
+        1,
+        1,
+        1,
+        1,
+        1,
+        1.0
+      ],
+      "color": "#e2b270"
+    },
+    {
+      "id": "chaos",
+      "nameKo": "카오스 오브",
+      "nameEn": "Chaos Orb",
+      "short": "Chaos",
+      "exaltedValue": 8.03,
+      "change24h": -31.8,
+      "sparkline": [
+        11.77,
+        10.94,
+        9.28,
+        7.67,
+        6.62,
+        8.03
+      ],
+      "color": "#b992ff"
+    },
+    {
+      "id": "annul",
+      "nameKo": "소멸의 오브",
+      "nameEn": "Orb of Annulment",
+      "short": "Annul",
+      "exaltedValue": 46.65,
+      "change24h": 19.1,
+      "sparkline": [
+        39.18,
+        28.55,
+        31.87,
+        38.05,
+        42.64,
+        46.65
+      ],
+      "color": "#7ecbff"
+    },
+    {
+      "id": "chance",
+      "nameKo": "기회의 오브",
+      "nameEn": "Orb of Chance",
+      "short": "Chance",
+      "exaltedValue": 12.46,
+      "change24h": 69.6,
+      "sparkline": [
+        7.35,
+        9.56,
+        27.86,
+        20.19,
+        28.6,
+        12.46
+      ],
+      "color": "#ff9e5e"
+    },
+    {
+      "id": "vaal",
+      "nameKo": "바알 오브",
+      "nameEn": "Vaal Orb",
+      "short": "Vaal",
+      "exaltedValue": 2.17,
+      "change24h": 25.2,
+      "sparkline": [
+        1.73,
+        0.79,
+        1.04,
+        1.6,
+        2.21,
+        2.17
+      ],
+      "color": "#ff5d6c"
+    },
+    {
+      "id": "alch",
+      "nameKo": "연금술의 오브",
+      "nameEn": "Orb of Alchemy",
+      "short": "Alch",
+      "exaltedValue": 1.4,
+      "change24h": -65.1,
+      "sparkline": [
+        4.01,
+        1.49,
+        1.49,
+        1.9,
+        1.65,
+        1.44,
+        1.4
+      ],
+      "color": "#d6be7a"
+    },
+    {
+      "id": "greater_jeweller",
+      "nameKo": "상급 쥬얼러 오브",
+      "nameEn": "Greater Jeweller's Orb",
+      "short": "G.Jewel",
+      "exaltedValue": 3.53,
+      "change24h": -50.7,
+      "sparkline": [
+        7.16,
+        6.08,
+        9.15,
+        9.18,
+        7.13,
+        4.99,
+        3.53
+      ],
+      "color": "#6fe3b5"
+    },
+    {
+      "id": "perfect_jeweller",
+      "nameKo": "완벽한 쥬얼러 오브",
+      "nameEn": "Perfect Jeweller's Orb",
+      "short": "P.Jewel",
+      "exaltedValue": 180.09,
+      "change24h": 8.6,
+      "sparkline": [
+        165.89,
+        198.8,
+        234.32,
+        247.26,
+        215.64,
+        180.09
+      ],
+      "color": "#4ff2d2"
+    },
+    {
+      "id": "mirror",
+      "nameKo": "칼란드라의 거울",
+      "nameEn": "Mirror of Kalandra",
+      "short": "Mirror",
+      "exaltedValue": 197034.76,
+      "change24h": 269.5,
+      "sparkline": [
+        53324.7,
+        97013.62,
+        138644.22,
+        171918.83,
+        197034.76
+      ],
+      "color": "#9be7ff"
+    }
+  ],
+  "uniqueBaselines": {
+    "Ingenuity": {
+      "nameKo": "기발함",
+      "baseEx": 1850,
+      "keyStat": "반지 보너스",
+      "minKey": 40,
+      "maxKey": 80,
+      "exponent": 3.4
+    },
+    "기발함": {
+      "nameKo": "기발함",
+      "baseEx": 1850,
+      "keyStat": "반지 보너스",
+      "minKey": 40,
+      "maxKey": 80,
+      "exponent": 3.4
+    },
+    "Headhunter": {
+      "nameKo": "헤드헌터",
+      "baseEx": 4200,
+      "keyStat": "힘",
+      "minKey": 40,
+      "maxKey": 60,
+      "exponent": 1.6
+    },
+    "헤드헌터": {
+      "nameKo": "헤드헌터",
+      "baseEx": 4200,
+      "keyStat": "힘",
+      "minKey": 40,
+      "maxKey": 60,
+      "exponent": 1.6
+    },
+    "Astramentis": {
+      "nameKo": "아스트라멘티스",
+      "baseEx": 11500,
+      "keyStat": "모든 능력치",
+      "minKey": 80,
+      "maxKey": 100,
+      "exponent": 2.8
+    },
+    "아스트라멘티스": {
+      "nameKo": "아스트라멘티스",
+      "baseEx": 11500,
+      "keyStat": "모든 능력치",
+      "minKey": 80,
+      "maxKey": 100,
+      "exponent": 2.8
+    },
+    "Howa": {
+      "nameKo": "지혜와 행동의 손길",
+      "baseEx": 420,
+      "keyStat": "번개 피해",
+      "minKey": 1,
+      "maxKey": 12,
+      "exponent": 2.2
+    },
+    "Hand of Wisdom and Action": {
+      "nameKo": "지혜와 행동의 손길",
+      "baseEx": 420,
+      "keyStat": "번개 피해",
+      "minKey": 1,
+      "maxKey": 12,
+      "exponent": 2.2
+    },
+    "지혜와 행동의 손길": {
+      "nameKo": "지혜와 행동의 손길",
+      "baseEx": 420,
+      "keyStat": "번개 피해",
+      "minKey": 1,
+      "maxKey": 12,
+      "exponent": 2.2
+    },
+    "Temporalis": {
+      "nameKo": "템포랄리스",
+      "baseEx": 18000,
+      "keyStat": "재사용 대기시간",
+      "minKey": 2.0,
+      "maxKey": 4.0,
+      "exponent": 3.2
+    },
+    "템포랄리스": {
+      "nameKo": "템포랄리스",
+      "baseEx": 18000,
+      "keyStat": "재사용 대기시간",
+      "minKey": 2.0,
+      "maxKey": 4.0,
+      "exponent": 3.2
+    },
+    "Dream Fragments": {
+      "nameKo": "꿈의 조각",
+      "baseEx": 3800,
+      "keyStat": "최대 마나",
+      "minKey": 15,
+      "maxKey": 20,
+      "exponent": 2.3
+    },
+    "꿈의 조각": {
+      "nameKo": "꿈의 조각",
+      "baseEx": 3800,
+      "keyStat": "최대 마나",
+      "minKey": 15,
+      "maxKey": 20,
+      "exponent": 2.3
+    },
+    "Pillar of the Caged God": {
+      "nameKo": "갇힌 신의 기둥",
+      "baseEx": 12,
+      "keyStat": "공격 속도",
+      "minKey": 1,
+      "maxKey": 2,
+      "exponent": 1.8
+    },
+    "갇힌 신의 기둥": {
+      "nameKo": "갇힌 신의 기둥",
+      "baseEx": 12,
+      "keyStat": "공격 속도",
+      "minKey": 1,
+      "maxKey": 2,
+      "exponent": 1.8
+    }
+  }
 }
