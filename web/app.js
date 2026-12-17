@@ -35,6 +35,9 @@
     demoStashData: null,
     webStashSnapshots: [],
     webFarmRuns: 0,
+    webOAuthToken: sessionStorage.getItem('exilepulse_poe_token') || '',
+    webOAuthAccount: sessionStorage.getItem('exilepulse_poe_acct') || '',
+    webLiveTabsCache: null,
     chatWs: null
   };
 
@@ -536,23 +539,122 @@
     }
   }
 
-  // STASH NET WORTH & GGG OAUTH 2.1 PKCE
-  function bindStashEvents() {
-    document.getElementById('btnStashOAuthLogin').addEventListener('click', async () => {
-      try {
-        const res = await fetchJson(BRIDGE_BASE + '/api/stash/auth/start');
-        if (res.ok && res.authUrl) {
-          window.open(res.authUrl, '_blank', 'noopener');
-        } else {
-          document.getElementById('stashOAuthGuideBox').classList.remove('hidden');
-          document.getElementById('stashAuthSub').textContent = res.message || 'oauthClientId 설정이 필요합니다.';
-        }
-      } catch (_) {
-        document.getElementById('stashOAuthGuideBox').classList.remove('hidden');
+  // STASH NET WORTH & GGG OAUTH 2.1 PKCE (Pure Web via Cloudflare Worker Proxy + Local Bridge)
+  function getPublicRedirectUri() {
+    if (window.location.protocol === 'https:') {
+      return window.location.origin + window.location.pathname;
+    }
+    return 'https://sinja15995478-bot.github.io/mapoe2/web/';
+  }
+
+  function getPoeProxyBase() {
+    return getChatApiBase();
+  }
+
+  function base64UrlEncode(bytes) {
+    let bin = '';
+    bytes.forEach((b) => { bin += String.fromCharCode(b); });
+    return btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  }
+
+  async function startWebOAuthFlow() {
+    const cid = (state.manifest && state.manifest.oauthClientId || '').trim();
+    const scopes = (state.manifest && state.manifest.oauthScopes) || 'account:profile account:stashes';
+    const redirectUri = getPublicRedirectUri();
+    const guideUri = document.getElementById('guideRedirectUri');
+    if (guideUri) guideUri.textContent = redirectUri;
+
+    if (!cid) {
+      document.getElementById('stashOAuthGuideBox').classList.remove('hidden');
+      document.getElementById('stashAuthSub').textContent =
+        'data/manifest.json의 oauthClientId에 GGG 승인 client_id를 입력하면 웹에서 바로 PoE 로그인 연동이 열립니다.';
+      return;
+    }
+
+    const verifierBytes = new Uint8Array(32);
+    crypto.getRandomValues(verifierBytes);
+    const verifier = base64UrlEncode(verifierBytes);
+    const hashBuf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(verifier));
+    const challenge = base64UrlEncode(new Uint8Array(hashBuf));
+    const stateBytes = new Uint8Array(16);
+    crypto.getRandomValues(stateBytes);
+    const oauthState = base64UrlEncode(stateBytes);
+
+    sessionStorage.setItem('exilepulse_pkce_verifier', verifier);
+    sessionStorage.setItem('exilepulse_pkce_state', oauthState);
+
+    const authUrl = 'https://www.pathofexile.com/oauth/authorize?' + new URLSearchParams({
+      client_id: cid,
+      response_type: 'code',
+      scope: scopes,
+      state: oauthState,
+      redirect_uri: redirectUri,
+      code_challenge: challenge,
+      code_challenge_method: 'S256'
+    }).toString();
+
+    window.location.href = authUrl;
+  }
+
+  async function checkWebOAuthCallback() {
+    const params = new URLSearchParams(window.location.search);
+    const code = params.get('code');
+    const st = params.get('state');
+    if (!code || !st) return;
+
+    const expectedState = sessionStorage.getItem('exilepulse_pkce_state');
+    const verifier = sessionStorage.getItem('exilepulse_pkce_verifier');
+    sessionStorage.removeItem('exilepulse_pkce_state');
+    sessionStorage.removeItem('exilepulse_pkce_verifier');
+    window.history.replaceState({}, '', window.location.pathname + '#stash');
+    switchTab('stash');
+
+    if (st !== expectedState || !verifier) {
+      document.getElementById('stashAuthSub').textContent = 'OAuth state 검증 실패 — 다시 로그인해 주세요.';
+      return;
+    }
+
+    try {
+      const tokRes = await fetch(getPoeProxyBase() + '/api/poe/token', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          client_id: (state.manifest && state.manifest.oauthClientId) || '',
+          code,
+          code_verifier: verifier,
+          redirect_uri: getPublicRedirectUri(),
+          scope: (state.manifest && state.manifest.oauthScopes) || 'account:profile account:stashes'
+        })
+      });
+      const tok = await tokRes.json();
+      if (!tok.access_token) {
+        document.getElementById('stashAuthSub').textContent = '토큰 교환 실패: ' + (tok.error_description || tok.error || '알 수 없는 오류');
+        return;
       }
-    });
+
+      state.webOAuthToken = tok.access_token;
+      sessionStorage.setItem('exilepulse_poe_token', tok.access_token);
+
+      const profRes = await fetch(getPoeProxyBase() + '/api/poe/profile', {
+        headers: { Authorization: 'Bearer ' + tok.access_token }
+      });
+      const prof = await profRes.json();
+      state.webOAuthAccount = (prof && prof.name) || 'PoE Account';
+      sessionStorage.setItem('exilepulse_poe_acct', state.webOAuthAccount);
+    } catch (err) {
+      document.getElementById('stashAuthSub').textContent = 'OAuth 연동 오류: ' + err.message;
+    }
+  }
+
+  function bindStashEvents() {
+    document.getElementById('btnStashOAuthLogin').addEventListener('click', () => startWebOAuthFlow());
 
     document.getElementById('btnStashLogout').addEventListener('click', async () => {
+      state.webOAuthToken = '';
+      state.webOAuthAccount = '';
+      state.webLiveTabsCache = null;
+      sessionStorage.removeItem('exilepulse_poe_token');
+      sessionStorage.removeItem('exilepulse_poe_acct');
       try {
         await fetch(BRIDGE_BASE + '/api/stash/auth/logout', { method: 'POST', body: '{}' });
       } catch (_) {}
@@ -679,6 +781,53 @@
   }
 
   async function initStashTab() {
+    const guideUri = document.getElementById('guideRedirectUri');
+    if (guideUri) guideUri.textContent = getPublicRedirectUri();
+
+    await checkWebOAuthCallback();
+
+    // Pure Web OAuth mode (works on GitHub Pages / mobile without ExilePulse.exe!)
+    if (state.webOAuthToken) {
+      try {
+        state.stashWebFallback = true;
+        if (!state.stashPricesCatalog) {
+          state.stashPricesCatalog = await fetchJson(DATA_PREFIX + 'stash_prices.json');
+        }
+        const lg = (state.manifest && state.manifest.league) || 'Standard';
+        const tabsRes = await fetch(getPoeProxyBase() + '/api/poe/stash/tabs?league=' + encodeURIComponent(lg), {
+          headers: { Authorization: 'Bearer ' + state.webOAuthToken }
+        });
+        const tabsJson = await tabsRes.json();
+        const flat = [];
+        const walk = (arr, prefix) => {
+          (arr || []).forEach((t) => {
+            const nm = prefix ? `${prefix} / ${t.name}` : t.name;
+            if (Array.isArray(t.children) && t.children.length) walk(t.children, nm);
+            else flat.push({ id: t.id, name: nm, color: t.metadata && t.metadata.colour ? '#' + t.metadata.colour : '#d4a853' });
+          });
+        };
+        walk(tabsJson.stashes || [], '');
+        state.stashTabs = flat;
+        if (state.selectedStashTabs.size === 0) {
+          flat.slice(0, 4).forEach((t) => state.selectedStashTabs.add(t.id));
+        }
+
+        const pill = document.getElementById('stashModePill');
+        pill.textContent = 'PoE 공식 웹 OAuth 연동됨';
+        pill.style.background = 'rgba(88, 214, 141, 0.18)';
+        pill.style.color = '#7ae8a8';
+        document.getElementById('stashAccountLabel').textContent = state.webOAuthAccount || 'PoE Account';
+        document.getElementById('stashAuthSub').textContent = '무설치 웹 OAuth 2.1 (Cloudflare 프록시) 실계정 조회 중';
+        document.getElementById('btnStashLogout').classList.remove('hidden');
+
+        renderStashTabsStrip();
+        await evaluateWebOAuthStash();
+        return;
+      } catch (e) {
+        console.warn('Web OAuth stash load failed:', e);
+      }
+    }
+
     try {
       const [auth, tabsResp] = await Promise.all([
         fetchJson(BRIDGE_BASE + '/api/stash/auth/status'),
@@ -689,8 +838,6 @@
         const pill = document.getElementById('stashModePill');
         const acct = document.getElementById('stashAccountLabel');
         const logoutBtn = document.getElementById('btnStashLogout');
-        const guideUri = document.getElementById('guideRedirectUri');
-        if (guideUri && auth.redirectUri) guideUri.textContent = auth.redirectUri;
 
         if (auth.isAuthenticated) {
           pill.textContent = 'PoE 공식 OAuth 연동됨';
@@ -844,7 +991,31 @@
     });
   }
 
+  async function evaluateWebOAuthStash() {
+    const lg = (state.manifest && state.manifest.league) || 'Standard';
+    const loadedTabs = [];
+    for (const tab of state.stashTabs) {
+      if (!state.selectedStashTabs.has(tab.id)) continue;
+      try {
+        const r = await fetch(`${getPoeProxyBase()}/api/poe/stash/items?league=${encodeURIComponent(lg)}&stashId=${encodeURIComponent(tab.id)}`, {
+          headers: { Authorization: 'Bearer ' + state.webOAuthToken }
+        });
+        const j = await r.json();
+        loadedTabs.push({ id: tab.id, name: tab.name, color: tab.color, items: (j.stash && j.stash.items) || [] });
+      } catch (_) {}
+      if (loadedTabs.length >= 10) break;
+    }
+    state.demoStashData = { accountName: state.webOAuthAccount, tabs: loadedTabs };
+    state.stashEval = evaluateStashClientFallback();
+    state.stashEval.sourceMode = 'oauth';
+    renderStashEvaluation();
+  }
+
   async function evaluateStash() {
+    if (state.webOAuthToken && !state.stashCustomJson) {
+      await evaluateWebOAuthStash();
+      return;
+    }
     if (state.stashWebFallback) {
       state.stashEval = evaluateStashClientFallback();
       renderStashEvaluation();

@@ -193,8 +193,86 @@ export class LoungeRoom {
 
 export default {
   async fetch(request, env) {
+    const url = new URL(request.url);
+
+    // Stateless GGG Official OAuth 2.1 (PKCE) & Stash API Proxy for pure Web App (zero .exe needed!)
+    if (url.pathname.startsWith('/api/poe/')) {
+      return handlePoeProxy(request, url, env);
+    }
+
     const id = env.LOUNGE_ROOM.idFromName('global-poe2-lounge');
     const stub = env.LOUNGE_ROOM.get(id);
     return stub.fetch(request);
   }
 };
+
+async function handlePoeProxy(request, url, env) {
+  const { headers, allowed } = buildCorsHeaders(request.headers.get('Origin'), env.ALLOWED_ORIGINS || '*');
+  headers['Access-Control-Allow-Headers'] = 'Content-Type, Authorization';
+
+  if (request.method === 'OPTIONS') {
+    return new Response(null, { status: allowed ? 204 : 403, headers });
+  }
+  if (!allowed) {
+    return new Response(JSON.stringify({ ok: false, error: 'Origin not allowed' }), { status: 403, headers });
+  }
+
+  const ua = 'ExilePulse/0.7.1 (https://github.com/sinja15995478-bot/mapoe2)';
+
+  try {
+    if (url.pathname === '/api/poe/token' && request.method === 'POST') {
+      const body = await request.json();
+      const params = new URLSearchParams();
+      params.set('client_id', String(body.client_id || env.POE_CLIENT_ID || ''));
+      if (env.POE_CLIENT_SECRET) params.set('client_secret', env.POE_CLIENT_SECRET);
+      params.set('grant_type', 'authorization_code');
+      params.set('code', String(body.code || ''));
+      params.set('redirect_uri', String(body.redirect_uri || ''));
+      params.set('scope', String(body.scope || 'account:profile account:stashes'));
+      if (body.code_verifier) params.set('code_verifier', String(body.code_verifier));
+
+      const upstream = await fetch('https://www.pathofexile.com/oauth/token', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/x-www-form-urlencoded',
+          'User-Agent': ua
+        },
+        body: params.toString()
+      });
+      const text = await upstream.text();
+      return new Response(text, { status: upstream.status, headers });
+    }
+
+    const authHeader = request.headers.get('Authorization') || '';
+    if (!authHeader.startsWith('Bearer ')) {
+      return new Response(JSON.stringify({ ok: false, error: 'Missing Bearer token' }), { status: 401, headers });
+    }
+
+    let targetUrl = '';
+    if (url.pathname === '/api/poe/profile') {
+      targetUrl = 'https://api.pathofexile.com/profile';
+    } else if (url.pathname === '/api/poe/stash/tabs') {
+      const lg = encodeURIComponent(url.searchParams.get('league') || 'Standard');
+      targetUrl = `https://api.pathofexile.com/stash/poe2/${lg}`;
+    } else if (url.pathname === '/api/poe/stash/items') {
+      const lg = encodeURIComponent(url.searchParams.get('league') || 'Standard');
+      const sid = encodeURIComponent(url.searchParams.get('stashId') || '');
+      if (!sid) return new Response(JSON.stringify({ ok: false, error: 'Missing stashId' }), { status: 400, headers });
+      targetUrl = `https://api.pathofexile.com/stash/poe2/${lg}/${sid}`;
+    } else {
+      return new Response(JSON.stringify({ ok: false, error: 'Unknown PoE proxy endpoint' }), { status: 404, headers });
+    }
+
+    const upstream = await fetch(targetUrl, {
+      method: 'GET',
+      headers: {
+        'Authorization': authHeader,
+        'User-Agent': ua
+      }
+    });
+    const text = await upstream.text();
+    return new Response(text, { status: upstream.status, headers });
+  } catch (err) {
+    return new Response(JSON.stringify({ ok: false, error: String(err) }), { status: 502, headers });
+  }
+}
