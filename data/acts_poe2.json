@@ -1,5 +1,5 @@
 {
-  "version": "0.2.1",
+  "version": "0.6.1",
   "acts": [
     {
       "actNumber": 1,
@@ -172,7 +172,7 @@
           "zoneKo": "맹독 납골당",
           "zoneEn": "The Venom Crypts",
           "logMatchers": ["Venom Crypts", "맹독 납골당"],
-          "objective": "시체에서 독성 물약 회수 → 세르비에게 반납 (영구 스탯 선택: 기절 한계치 / 원소 상태이상 한계치 / 마나 재생)",
+          "objective": "시체에서 독성 물약 회수 → 세르비에게 반납 (영구 스탯 선택: 기절 / 상태이상 / 마나 재생)",
           "tip": "※ 주의: 세르비 보상은 선택 후 변경이 불가하므로 빌드에 맞게 신중히 고르세요!",
           "permanentBonus": "영구 물약 패시브 (택1)",
           "isPermanent": true
@@ -202,10 +202,148 @@
           "zoneKo": "검은 방",
           "zoneEn": "The Black Chambers",
           "logMatchers": ["Black Chambers", "검은 방"],
-          "objective": "도리아니(Doryani) 처치 → 엔드게임(아틀라스) / 잔혹 난이도 진입",
+          "objective": "도리아니(Doryani) 처치 → 액트 4(킹스마치 / 카루이 제도) 진입",
           "tip": "레이저 회전 시 보스 바로 옆에 붙어서 같이 도는 것이 안전합니다.",
           "permanentBonus": "액트 3 클리어",
           "isPermanent": false
+        }
+      ]
+    },
+    {
+      "actNumber": 4,
+      "title": "액트 4 — 카루이 제도 (Kingsmarch)",
+      "steps": [
+        {
+          "id": "a4_isle_of_kin",
+          "zoneKo": "혈족의 섬",
+          "zoneEn": "Isle of Kin",
+          "logMatchers": ["Isle of Kin", "혈족의 섬"],
+          "objective": "눈먼 야수(The Blind Beast) 처치 → 무기 세트 패시브 스킬 포인트 +2",
+          "tip": "킹스마치 항구에서 항해 지도를 열어 카루이 제도 섬들을 자유롭게 탐험합니다.",
+          "permanentBonus": "패시브 포인트 +2",
+          "isPermanent": true
+        },
+        {
+          "id": "a4_eye_of_hinekora",
+          "zoneKo": "히네코라의 눈",
+          "zoneEn": "Eye of Hinekora",
+          "logMatchers": ["Eye of Hinekora", "히네코라의 눈"],
+          "objective": "침묵의 전당(Silent Hall) 참배 → 영구 최대 마나 +5% 증가",
+          "tip": "전투 없이 참배 상호작용만으로 영구 최대 마나 +5%를 챙길 수 있습니다.",
+          "permanentBonus": "최대 마나 +5%",
+          "isPermanent": true
+        },
+        {
+          "id": "a4_halls_of_dead",
+          "zoneKo": "망자의 전당 (선조의 시험)",
+          "zoneEn": "Halls of the Dead",
+          "logMatchers": ["Halls of the Dead", "망자의 전당"],
+          "objective": "선조의 시험(타호아/타살리오 등) 완료 → 영구 문신 보상 (+5 능력치 또는 +5% 저항 택1)",
+          "tip": "빌드에 부족한 저항이나 주 능력치 문신으로 즉시 스펙을 보강하세요.",
+          "permanentBonus": "선조 문신 (+5 능력치/저항)",
+          "isPermanent": true
+        },
+        {
+          "id": "a4_abandoned_prison",
+          "zoneKo": "버려진 감옥",
+          "zoneEn": "Abandoned Prison",
+          "logMatchers": ["Abandoned Prison", "버려진 감옥"],
+          "objective": "여신의 제단 선택 → 생명력 플라스크 회복량 +30% 또는 마나 플라스크 회복량 +30%",
+          "tip": "나중에 언제든 다시 방문해 생명력/마나 플라스크 보너스를 교체할 수 있습니다.",
+          "permanentBonus": "플라스크 회복량 +30% (교체 가능)",
+          "isPermanent": true
+        },
+        {
+          "id": "a4_whakapanu",
+          "zoneKo": "와카파누 섬",
+          "zoneEn": "Whakapanu Island",
+          "logMatchers": ["Whakapanu", "와카파누"],
+          "objective": "거대 백상아리 처치 후 상어 지느러미 반납 → 방어 가르침 선택 (카옴: 방어/회피/ES +30% 또는 라키아타: 원소 방어/회피 편향/ES 재충전)",
+          "tip": "방어 기제에 직결되는 핵심 영구 보너스이므로 반드시 챙기세요!",
+          "permanentBonus": "방어 가르침 영구 버프 (택1)",
+          "isPermanent": true
+        },
+        {
+          "id": "a4_journeys_end",
+          "zoneKo": "여정의 끝",
+          "zoneEn": "Journey's End",
+          "logMatchers": ["Journey's End", "여정의 끝"],
+          "objective": "어두운 안개(Omniphobia) 처치 → 패시브 스킬 포인트 +2 & 액트 4 마무리",
+          "tip": "물리/카오스 피해 대비 후 진입하면 안정적입니다.",
+          "permanentBonus": "패시브 포인트 +2",
+          "isPermanent": true
+        }
+      ]
+    },
+    {
+      "actNumber": 5,
+      "title": "액트 5 — 오리아스 귀환 (Oriath)",
+      "steps": [
+        {
+          "id": "a5_grand_arena",
+          "zoneKo": "대투기장",
+          "zoneEn": "The Grand Arena",
+          "logMatchers": ["Grand Arena", "대투기장"],
+          "objective": "후원자의 광장(Plaza of Patrons) 인근 대투기장에서 스락스(Thrax) 처치 → 패시브 포인트 +2",
+          "tip": "광장 외곽 입구를 놓치기 쉬우니 미니맵 아이콘을 꼭 확인하세요.",
+          "permanentBonus": "패시브 포인트 +2",
+          "isPermanent": true
+        },
+        {
+          "id": "a5_blighted_crypt",
+          "zoneKo": "역병의 납골당",
+          "zoneEn": "Blighted Crypt",
+          "logMatchers": ["Blighted Crypt", "역병의 납골당"],
+          "objective": "신성한 무덤(Hallowed Tombs) 연계 → 보석 껍질 해골(Gemcrust Skull) 획득 → 영구 정신력 +40!",
+          "tip": "★ 액트 1(+30) + 액트 3(+30) + 액트 5(+40) = 총 영구 정신력 100 완성 구간!",
+          "permanentBonus": "정신력(Spirit) +40",
+          "isPermanent": true
+        },
+        {
+          "id": "a5_cisterns",
+          "zoneKo": "지하 저수조",
+          "zoneEn": "The Cisterns",
+          "logMatchers": ["Cisterns", "저수조"],
+          "objective": "둥지 파괴 후 엘위니안의 신비한 약병 회수 → 영구 최대 생명력 +5% 증가",
+          "tip": "생명력 기반 빌드라면 절대 빠뜨리면 안 되는 필수 % 생명력 보상입니다.",
+          "permanentBonus": "최대 생명력 +5%",
+          "isPermanent": true
+        },
+        {
+          "id": "a5_den_of_pleasure",
+          "zoneKo": "쾌락의 소굴",
+          "zoneEn": "Den of Pleasure",
+          "logMatchers": ["Den of Pleasure", "쾌락의 소굴"],
+          "objective": "몰락한 저택과 지하실 사이에서 아르만도(Armando) 처치 → 패시브 포인트 +2",
+          "tip": "처치 후 퀘스트 반납까지 완료해야 포인트가 지급됩니다.",
+          "permanentBonus": "패시브 포인트 +2",
+          "isPermanent": true
+        }
+      ]
+    },
+    {
+      "actNumber": 6,
+      "title": "액트 6 — 야수와 최종장 (The Beast)",
+      "steps": [
+        {
+          "id": "a6_twilight_order",
+          "zoneKo": "황혼의 결사단 성채",
+          "zoneEn": "Twilight Citadel",
+          "logMatchers": ["Twilight", "황혼의 결사단"],
+          "objective": "황혼의 결사단 핵심 간부 처치 및 최종 결전 루트 돌파",
+          "tip": "원소 저항 75% 캡과 카오스 저항 최소 20%+ 세팅 후 진행을 권장합니다.",
+          "permanentBonus": "캠페인 최종 구간",
+          "isPermanent": false
+        },
+        {
+          "id": "a6_final_boss",
+          "zoneKo": "야수의 심장부 (최종 보스)",
+          "zoneEn": "Heart of the Beast",
+          "logMatchers": ["Beast", "야수의 심장부"],
+          "objective": "액트 6 최종 보스 처치 → 마지막 패시브 스킬 포인트 +2 & 엔드게임(아틀라스) 해금",
+          "tip": "클리어 후 채팅창에 /passives 를 입력해 총 24 패시브 포인트 & 정신력 100 누락 여부를 최종 점검하세요!",
+          "permanentBonus": "패시브 포인트 +2 (총 24P 완성)",
+          "isPermanent": true
         }
       ]
     }

@@ -36,7 +36,7 @@
       <div class="ep-dock-btns" id="epDockBtns">
         <button type="button" class="ep-btn ep-gold" data-panel="price" title="미니 시세 · 티어 분석기">시세</button>
         <button type="button" class="ep-btn ep-red" data-panel="waystone" title="경로석 위험 옵션 빠른 체크">지도체크</button>
-        <button type="button" class="ep-btn ep-green" data-panel="act" title="액트 1~3 미니 가이드">액트</button>
+        <button type="button" class="ep-btn ep-green" data-panel="act" title="액트 1~6 미니 가이드">액트</button>
         <button type="button" class="ep-btn ep-amber" data-panel="chat" title="실시간 유배자 수다방">수다방</button>
         <button type="button" class="ep-btn ep-purple" data-panel="cheat" title="세케마/카오스·룬 치트시트">치트시트</button>
         <button type="button" class="ep-btn ep-cyan" id="btnOpenAlwaysOnTopPip" title="설치 없이 Chrome/Edge 항상 위 미니창으로 띄우기 (게임 위 오버레이!)">📌 항상 위</button>
@@ -132,7 +132,7 @@
     const titles = {
       price: '⚔ 미니 시세 · 티어 분석 (Ctrl+V)',
       waystone: '☠ 경로석(지도) 빠른 위험 체크',
-      act: '🗺 액트 1~3 미니 가이드',
+      act: '🗺 액트 1~6 미니 가이드',
       chat: '💬 유배자 실시간 수다방',
       cheat: '📖 PoE2 퀵 치트시트'
     };
