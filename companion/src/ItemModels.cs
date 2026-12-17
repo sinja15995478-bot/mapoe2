@@ -454,7 +454,7 @@ namespace ExilePulse
                         message = "원격 manifest.json 형식이 올바르지 않습니다.";
                         return false;
                     }
-                    if (string.Equals(remoteM.dataVersion, Manifest.dataVersion, StringComparison.OrdinalIgnoreCase))
+                    if (!IsRemoteNewer(remoteM, Manifest))
                     {
                         message = "이미 최신 패치 데이터입니다 (v" + Manifest.dataVersion + ").";
                         return true;
@@ -462,8 +462,8 @@ namespace ExilePulse
 
                     string[] dataFiles = new string[]
                     {
-                        "currencies.json", "mod_weights.json", "acts_poe2.json",
-                        "waystone_mods.json", "cheatsheet_poe2.json"
+                        "currencies.json", "stash_prices.json", "mod_weights.json",
+                        "acts_poe2.json", "waystone_mods.json", "cheatsheet_poe2.json"
                     };
                     foreach (string f in dataFiles)
                     {
@@ -485,6 +485,44 @@ namespace ExilePulse
                 message = "원격 업데이트 확인 실패 (" + ex.Message + ") — 로컬 데이터를 유지합니다.";
                 return false;
             }
+        }
+
+        private static bool IsRemoteNewer(ManifestData remote, ManifestData local)
+        {
+            if (remote == null || string.IsNullOrEmpty(remote.dataVersion)) return false;
+            if (local == null || string.IsNullOrEmpty(local.dataVersion)) return true;
+
+            int cmp = CompareVersionStrings(remote.dataVersion, local.dataVersion);
+            if (cmp != 0) return cmp > 0;
+
+            if (!string.IsNullOrEmpty(remote.updatedAt) && !string.IsNullOrEmpty(local.updatedAt))
+            {
+                return string.CompareOrdinal(remote.updatedAt, local.updatedAt) > 0;
+            }
+            return false;
+        }
+
+        private static int CompareVersionStrings(string a, string b)
+        {
+            string[] pa = a.Split(new char[] { '.', '-' }, StringSplitOptions.RemoveEmptyEntries);
+            string[] pb = b.Split(new char[] { '.', '-' }, StringSplitOptions.RemoveEmptyEntries);
+            int max = Math.Max(pa.Length, pb.Length);
+            for (int i = 0; i < max; i++)
+            {
+                string sa = i < pa.Length ? pa[i] : "0";
+                string sb = i < pb.Length ? pb[i] : "0";
+                long na, nb;
+                if (long.TryParse(sa, out na) && long.TryParse(sb, out nb))
+                {
+                    if (na != nb) return na.CompareTo(nb);
+                }
+                else
+                {
+                    int c = string.CompareOrdinal(sa, sb);
+                    if (c != 0) return c;
+                }
+            }
+            return 0;
         }
 
         private static T LoadJson<T>(JavaScriptSerializer js, string path) where T : class
