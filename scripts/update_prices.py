@@ -21,8 +21,11 @@ EXCHANGE_TYPES = [
     "Fragments",
     "Runes",
     "SoulCores",
-    "Omens",
-    "DistilledEmotions",
+    "Ritual",
+    "Delirium",
+    "Breach",
+    "Essences",
+    "Expedition",
 ]
 
 

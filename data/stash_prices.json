@@ -1,41 +1,203 @@
 {
-  "version": "0.5.0",
-  "items": [
-    { "nameKo": "신성한 오브", "nameEn": "Divine Orb", "category": "currency", "exaltedValue": 145.0 },
-    { "nameKo": "엑잘티드 오브", "nameEn": "Exalted Orb", "category": "currency", "exaltedValue": 1.0 },
-    { "nameKo": "카오스 오브", "nameEn": "Chaos Orb", "category": "currency", "exaltedValue": 2.4 },
-    { "nameKo": "소멸의 오브", "nameEn": "Orb of Annulment", "category": "currency", "exaltedValue": 9.5 },
-    { "nameKo": "기회의 오브", "nameEn": "Orb of Chance", "category": "currency", "exaltedValue": 7.2 },
-    { "nameKo": "바알 오브", "nameEn": "Vaal Orb", "category": "currency", "exaltedValue": 0.42 },
-    { "nameKo": "연금술의 오브", "nameEn": "Orb of Alchemy", "category": "currency", "exaltedValue": 0.28 },
-    { "nameKo": "상급 쥬얼러 오브", "nameEn": "Greater Jeweller's Orb", "category": "currency", "exaltedValue": 38.0 },
-    { "nameKo": "완벽한 쥬얼러 오브", "nameEn": "Perfect Jeweller's Orb", "category": "currency", "exaltedValue": 295.0 },
-    { "nameKo": "칼란드라의 거울", "nameEn": "Mirror of Kalandra", "category": "currency", "exaltedValue": 94250.0 },
-    { "nameKo": "유리직공의 방울", "nameEn": "Glassblower's Bauble", "category": "currency", "exaltedValue": 1.6 },
-    { "nameKo": "세공사의 프리즘", "nameEn": "Gemcutter's Prism", "category": "currency", "exaltedValue": 4.5 },
-
-    { "nameKo": "아자파의 영혼핵", "nameEn": "Soul Core of Azcapa", "category": "socketable", "exaltedValue": 185.0 },
-    { "nameKo": "치카틀의 영혼핵", "nameEn": "Soul Core of Citatl", "category": "socketable", "exaltedValue": 22.0 },
-    { "nameKo": "지콰니의 영혼핵", "nameEn": "Soul Core of Jiquani", "category": "socketable", "exaltedValue": 26.0 },
-    { "nameKo": "철 룬", "nameEn": "Iron Rune", "category": "socketable", "exaltedValue": 0.8 },
-    { "nameKo": "폭풍 룬", "nameEn": "Storm Rune", "category": "socketable", "exaltedValue": 0.6 },
-    { "nameKo": "소멸의 징조", "nameEn": "Omen of Whittling", "category": "socketable", "exaltedValue": 820.0 },
-    { "nameKo": "절연된 감정의 증류액", "nameEn": "Distilled Isolation", "category": "socketable", "exaltedValue": 310.0 },
-    { "nameKo": "공포의 증류액", "nameEn": "Distilled Fear", "category": "socketable", "exaltedValue": 42.0 },
-
-    { "nameKo": "왕과의 알현", "nameEn": "An Audience with the King", "category": "endgame", "exaltedValue": 980.0 },
-    { "nameKo": "균열석", "nameEn": "Breachstone", "category": "endgame", "exaltedValue": 115.0 },
-    { "nameKo": "균열 파편", "nameEn": "Breach Splinter", "category": "endgame", "exaltedValue": 0.39 },
-    { "nameKo": "환영 조각", "nameEn": "Simulacrum Splinter", "category": "endgame", "exaltedValue": 0.55 },
-    { "nameKo": "경로석 (티어 15)", "nameEn": "Waystone (Tier 15)", "category": "endgame", "exaltedValue": 4.2 },
-    { "nameKo": "경로석 (티어 16)", "nameEn": "Waystone (Tier 16)", "category": "endgame", "exaltedValue": 18.0 },
-    { "nameKo": "선구자 서판 (균열)", "nameEn": "Breach Precursor Tablet", "category": "endgame", "exaltedValue": 24.0 },
-
-    { "nameKo": "기발함", "nameEn": "Ingenuity", "category": "unique", "exaltedValue": 1850.0 },
-    { "nameKo": "지혜와 행동의 손길", "nameEn": "Hand of Wisdom and Action", "category": "unique", "exaltedValue": 420.0 },
-    { "nameKo": "헤드헌터", "nameEn": "Headhunter", "category": "unique", "exaltedValue": 4200.0 },
-    { "nameKo": "아스트라멘티스", "nameEn": "Astramentis", "category": "unique", "exaltedValue": 11500.0 },
-    { "nameKo": "꿈의 조각", "nameEn": "Dream Fragments", "category": "unique", "exaltedValue": 3800.0 },
-    { "nameKo": "갇힌 신의 기둥", "nameEn": "Pillar of the Caged God", "category": "unique", "exaltedValue": 12.0 }
-  ]
+    "version":  "0.5.0",
+    "items":  [
+                  {
+                      "nameKo":  "신성한 오브",
+                      "nameEn":  "Divine Orb",
+                      "category":  "currency",
+                      "exaltedValue":  203.8
+                  },
+                  {
+                      "nameKo":  "엑잘티드 오브",
+                      "nameEn":  "Exalted Orb",
+                      "category":  "currency",
+                      "exaltedValue":  1
+                  },
+                  {
+                      "nameKo":  "카오스 오브",
+                      "nameEn":  "Chaos Orb",
+                      "category":  "currency",
+                      "exaltedValue":  6.91
+                  },
+                  {
+                      "nameKo":  "소멸의 오브",
+                      "nameEn":  "Orb of Annulment",
+                      "category":  "currency",
+                      "exaltedValue":  41.15
+                  },
+                  {
+                      "nameKo":  "기회의 오브",
+                      "nameEn":  "Orb of Chance",
+                      "category":  "currency",
+                      "exaltedValue":  25.21
+                  },
+                  {
+                      "nameKo":  "바알 오브",
+                      "nameEn":  "Vaal Orb",
+                      "category":  "currency",
+                      "exaltedValue":  1.66
+                  },
+                  {
+                      "nameKo":  "연금술의 오브",
+                      "nameEn":  "Orb of Alchemy",
+                      "category":  "currency",
+                      "exaltedValue":  1.05
+                  },
+                  {
+                      "nameKo":  "상급 쥬얼러 오브",
+                      "nameEn":  "Greater Jeweller\u0027s Orb",
+                      "category":  "currency",
+                      "exaltedValue":  4.08
+                  },
+                  {
+                      "nameKo":  "완벽한 쥬얼러 오브",
+                      "nameEn":  "Perfect Jeweller\u0027s Orb",
+                      "category":  "currency",
+                      "exaltedValue":  182.18
+                  },
+                  {
+                      "nameKo":  "칼란드라의 거울",
+                      "nameEn":  "Mirror of Kalandra",
+                      "category":  "currency",
+                      "exaltedValue":  192366.82
+                  },
+                  {
+                      "nameKo":  "유리직공의 방울",
+                      "nameEn":  "Glassblower\u0027s Bauble",
+                      "category":  "currency",
+                      "exaltedValue":  2.8
+                  },
+                  {
+                      "nameKo":  "세공사의 프리즘",
+                      "nameEn":  "Gemcutter\u0027s Prism",
+                      "category":  "currency",
+                      "exaltedValue":  3.34
+                  },
+                  {
+                      "nameKo":  "아자파의 영혼핵",
+                      "nameEn":  "Soul Core of Azcapa",
+                      "category":  "socketable",
+                      "exaltedValue":  269.02
+                  },
+                  {
+                      "nameKo":  "치카틀의 영혼핵",
+                      "nameEn":  "Soul Core of Citatl",
+                      "category":  "socketable",
+                      "exaltedValue":  22.0
+                  },
+                  {
+                      "nameKo":  "지콰니의 영혼핵",
+                      "nameEn":  "Soul Core of Jiquani",
+                      "category":  "socketable",
+                      "exaltedValue":  29.06
+                  },
+                  {
+                      "nameKo":  "철 룬",
+                      "nameEn":  "Iron Rune",
+                      "category":  "socketable",
+                      "exaltedValue":  13.98
+                  },
+                  {
+                      "nameKo":  "폭풍 룬",
+                      "nameEn":  "Storm Rune",
+                      "category":  "socketable",
+                      "exaltedValue":  3.58
+                  },
+                  {
+                      "nameKo":  "소멸의 징조",
+                      "nameEn":  "Omen of Whittling",
+                      "category":  "socketable",
+                      "exaltedValue":  513.58
+                  },
+                  {
+                      "nameKo":  "절연된 감정의 증류액",
+                      "nameEn":  "Distilled Isolation",
+                      "category":  "socketable",
+                      "exaltedValue":  310.0
+                  },
+                  {
+                      "nameKo":  "공포의 증류액",
+                      "nameEn":  "Distilled Fear",
+                      "category":  "socketable",
+                      "exaltedValue":  42.0
+                  },
+                  {
+                      "nameKo":  "왕과의 알현",
+                      "nameEn":  "An Audience with the King",
+                      "category":  "endgame",
+                      "exaltedValue":  283.28
+                  },
+                  {
+                      "nameKo":  "균열석",
+                      "nameEn":  "Breachstone",
+                      "category":  "endgame",
+                      "exaltedValue":  122.4
+                  },
+                  {
+                      "nameKo":  "균열 파편",
+                      "nameEn":  "Breach Splinter",
+                      "category":  "endgame",
+                      "exaltedValue":  0.28
+                  },
+                  {
+                      "nameKo":  "환영 조각",
+                      "nameEn":  "Simulacrum Splinter",
+                      "category":  "endgame",
+                      "exaltedValue":  4.31
+                  },
+                  {
+                      "nameKo":  "경로석 (티어 15)",
+                      "nameEn":  "Waystone (Tier 15)",
+                      "category":  "endgame",
+                      "exaltedValue":  4.2
+                  },
+                  {
+                      "nameKo":  "경로석 (티어 16)",
+                      "nameEn":  "Waystone (Tier 16)",
+                      "category":  "endgame",
+                      "exaltedValue":  18.0
+                  },
+                  {
+                      "nameKo":  "선구자 서판 (균열)",
+                      "nameEn":  "Breach Precursor Tablet",
+                      "category":  "endgame",
+                      "exaltedValue":  24.0
+                  },
+                  {
+                      "nameKo":  "기발함",
+                      "nameEn":  "Ingenuity",
+                      "category":  "unique",
+                      "exaltedValue":  1850.0
+                  },
+                  {
+                      "nameKo":  "지혜와 행동의 손길",
+                      "nameEn":  "Hand of Wisdom and Action",
+                      "category":  "unique",
+                      "exaltedValue":  420.0
+                  },
+                  {
+                      "nameKo":  "헤드헌터",
+                      "nameEn":  "Headhunter",
+                      "category":  "unique",
+                      "exaltedValue":  4200.0
+                  },
+                  {
+                      "nameKo":  "아스트라멘티스",
+                      "nameEn":  "Astramentis",
+                      "category":  "unique",
+                      "exaltedValue":  11500.0
+                  },
+                  {
+                      "nameKo":  "꿈의 조각",
+                      "nameEn":  "Dream Fragments",
+                      "category":  "unique",
+                      "exaltedValue":  3800.0
+                  },
+                  {
+                      "nameKo":  "갇힌 신의 기둥",
+                      "nameEn":  "Pillar of the Caged God",
+                      "category":  "unique",
+                      "exaltedValue":  12.0
+                  }
+              ]
 }
