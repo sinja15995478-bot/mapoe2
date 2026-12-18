@@ -160,6 +160,20 @@ namespace ExilePulse
             return Math.Max(1.0, raw);
         }
 
+        public static bool TryLookupCatalogUnitEx(ParsedItem item, DataRepository repo, out double unitEx)
+        {
+            unitEx = 0;
+            if (item == null || repo == null || repo.CatalogPrices == null || repo.CatalogPrices.Count == 0) return false;
+            if (item.Rarity == "Rare" || item.Rarity == "Magic") return false;
+            if (item.Rarity == "Unique" && item.Mods != null && item.Mods.Count > 0) return false;
+
+            string n = (item.Name ?? "").Trim();
+            string b = CleanItemBaseName(item.BaseType);
+            if (!string.IsNullOrEmpty(n) && repo.CatalogPrices.TryGetValue(n, out unitEx) && unitEx > 0) return true;
+            if (!string.IsNullOrEmpty(b) && repo.CatalogPrices.TryGetValue(b, out unitEx) && unitEx > 0) return true;
+            return false;
+        }
+
         public static PriceEvaluation Evaluate(ParsedItem item, CurrenciesData currencies)
         {
             PriceEvaluation res = new PriceEvaluation();

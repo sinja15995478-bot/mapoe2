@@ -525,7 +525,11 @@ namespace ExilePulse
 
             if (item != null && !item.IsWaystone)
             {
-                ScheduleLiveLookup(120);
+                double catEx;
+                if (!PriceEngine.TryLookupCatalogUnitEx(item, _repo, out catEx))
+                {
+                    ScheduleLiveLookup(120);
+                }
             }
 
             double dpiX = 1.0, dpiY = 1.0;
@@ -748,6 +752,7 @@ namespace ExilePulse
             if (_currentItem.WaystoneTier > 0) AddMetaPill("T" + _currentItem.WaystoneTier + " 지도");
             if (_currentItem.WaystoneDropPct > 0) AddMetaPill("드랍 +" + _currentItem.WaystoneDropPct + "%");
             if (_currentItem.ItemLevel > 0) AddMetaPill("ilvl " + _currentItem.ItemLevel);
+            if (_currentItem.StackSize > 1) AddMetaPill("수량 ×" + _currentItem.StackSize);
             if (_currentItem.Quality > 0) AddMetaPill("퀄 +" + _currentItem.Quality + "%");
             if (_currentItem.Dps > 0) AddMetaPill("DPS " + _currentItem.Dps);
             if (_currentItem.EnergyShield > 0) AddMetaPill("ES " + _currentItem.EnergyShield);
@@ -822,6 +827,49 @@ namespace ExilePulse
 
             _modsContainer.Children.Clear();
             _impactLabels.Clear();
+
+            // Instant 0ms live poe.ninja pricing for Currencies, Socketables, Runes, Soul Cores, Omens & Fragments!
+            double catUnitEx;
+            if (PriceEngine.TryLookupCatalogUnitEx(_currentItem, _repo, out catUnitEx))
+            {
+                double divRate = (_repo.Currencies != null && _repo.Currencies.divineToExalted > 0) ? _repo.Currencies.divineToExalted : 200.0;
+                int qty = Math.Max(1, _currentItem.StackSize);
+                double totalEx = catUnitEx * qty;
+
+                string pMain, pSub, uMain, uSub;
+                PriceEngine.FormatCurrency(totalEx, divRate, out pMain, out pSub);
+                PriceEngine.FormatCurrency(catUnitEx, divRate, out uMain, out uSub);
+
+                _presetPanel.Visibility = Visibility.Collapsed;
+                _priceHeroText.Text = pMain;
+                _priceSubText.Text = pSub;
+                _priceRangeText.Text = qty > 1
+                    ? string.Format(CultureInfo.InvariantCulture, "개당 {0} × {1}개 = 총 {2:N1} Ex (1 Div = {3:0.#} Ex)", uMain, qty, totalEx, divRate)
+                    : string.Format(CultureInfo.InvariantCulture, "개당 기준가 {0} (실시간 환율 1 Div = {1:0.#} Ex)", uMain, divRate);
+                _priceModeLabel.Text = "✓ 실시간 환율 시세";
+                _priceModeLabel.Foreground = BrushFromHex("#7AE8A8");
+                _confidenceText.Text = qty > 1 ? ("×" + qty + " 합산") : "즉시 계산";
+                _confidenceText.Foreground = BrushFromHex("#7AE8A8");
+
+                _lastBpoTag = totalEx >= divRate * 0.85
+                    ? ("~b/o " + Math.Round(totalEx / divRate, 2).ToString(CultureInfo.InvariantCulture) + " divine")
+                    : ("~b/o " + Math.Max(1, Math.Round(totalEx)).ToString(CultureInfo.InvariantCulture) + " exalted");
+
+                _listingsHeaderText.Text = "화폐 · 소모품 즉시 환산 정보";
+                _listingsContainer.Children.Clear();
+                _listingsContainer.Children.Add(new TextBlock
+                {
+                    Text = string.Format("• 6시간 주기 자동 갱신 시세 반영 완료 ({0})\n• 필요 시 하단 [실시간 재조회] 또는 [한국 거래소 ↗]로 개별 매물 확인 가능",
+                        (_repo.Manifest != null && !string.IsNullOrEmpty(_repo.Manifest.updatedAt)) ? _repo.Manifest.updatedAt : "최신"),
+                    Foreground = BrushFromHex("#C5D0E6"),
+                    FontSize = 11,
+                    TextWrapping = TextWrapping.Wrap,
+                    Margin = new Thickness(2, 3, 2, 3)
+                });
+                _footerStatusText.Text = "✓ 화폐/소모품 실시간 환산 완료 — [~b/o 복사]로 바로 가격 등록 가능";
+                _footerStatusText.Foreground = BrushFromHex("#7AE8A8");
+                return;
+            }
 
             PriceEvaluation eval = PriceEngine.Evaluate(_currentItem, _repo.Currencies);
             foreach (ParsedMod mod in _currentItem.Mods)

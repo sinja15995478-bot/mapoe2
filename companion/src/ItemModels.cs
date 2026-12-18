@@ -29,19 +29,31 @@ namespace ExilePulse
         }
     }
 
+    public class SavedWindowRect
+    {
+        public double left { get; set; }
+        public double top { get; set; }
+        public double width { get; set; }
+        public double height { get; set; }
+    }
+
     public class UserPreferences
     {
         public bool onlyInGameCtrlD { get; set; }
         public bool autoSendTradeWhisper { get; set; }
+        public string clientTxtPath { get; set; }
         public List<string> enabledWaystoneRuleIds { get; set; }
         public List<string> mutedUsers { get; set; }
+        public Dictionary<string, SavedWindowRect> windowLayouts { get; set; }
 
         public UserPreferences()
         {
             onlyInGameCtrlD = true;
             autoSendTradeWhisper = false;
+            clientTxtPath = "";
             enabledWaystoneRuleIds = new List<string>();
             mutedUsers = new List<string>();
+            windowLayouts = new Dictionary<string, SavedWindowRect>(StringComparer.OrdinalIgnoreCase);
         }
     }
 
@@ -301,6 +313,7 @@ namespace ExilePulse
         public string BaseType { get; set; }
         public int ItemLevel { get; set; }
         public int Quality { get; set; }
+        public int StackSize { get; set; }
         public bool Corrupted { get; set; }
         public int Dps { get; set; }
         public int PhysDps { get; set; }
@@ -326,6 +339,7 @@ namespace ExilePulse
         public ParsedItem()
         {
             Rarity = "Rare";
+            StackSize = 1;
             Mods = new List<ParsedMod>();
         }
     }
@@ -374,6 +388,7 @@ namespace ExilePulse
         public List<ActStep> FlatActSteps { get; private set; }
         public List<SampleItemData> Samples { get; private set; }
         public OverlayPresetsData OverlayPresets { get; private set; }
+        public Dictionary<string, double> CatalogPrices { get; private set; }
         public UserPreferences Prefs { get; private set; }
 
         private string PrefsPath { get { return Path.Combine(DataDir, "user_prefs.json"); } }
@@ -403,11 +418,33 @@ namespace ExilePulse
             Samples = LoadJson<List<SampleItemData>>(js, Path.Combine(DataDir, "sample_items.json")) ?? new List<SampleItemData>();
             OverlayPresets = LoadJson<OverlayPresetsData>(js, Path.Combine(DataDir, "overlay_presets.json")) ?? new OverlayPresetsData();
 
+            CatalogPrices = new Dictionary<string, double>(StringComparer.OrdinalIgnoreCase);
+            if (Currencies != null && Currencies.rates != null)
+            {
+                foreach (CurrencyRate r in Currencies.rates)
+                {
+                    if (r.exaltedValue <= 0) continue;
+                    if (!string.IsNullOrEmpty(r.nameKo)) CatalogPrices[r.nameKo.Trim()] = r.exaltedValue;
+                    if (!string.IsNullOrEmpty(r.nameEn)) CatalogPrices[r.nameEn.Trim()] = r.exaltedValue;
+                }
+            }
+            StashPricesFile spf = LoadJson<StashPricesFile>(js, Path.Combine(DataDir, "stash_prices.json"));
+            if (spf != null && spf.items != null)
+            {
+                foreach (StashPriceEntry e in spf.items)
+                {
+                    if (e.exaltedValue <= 0) continue;
+                    if (!string.IsNullOrEmpty(e.nameKo)) CatalogPrices[e.nameKo.Trim()] = e.exaltedValue;
+                    if (!string.IsNullOrEmpty(e.nameEn)) CatalogPrices[e.nameEn.Trim()] = e.exaltedValue;
+                }
+            }
+
             UserPreferences loadedPrefs = LoadJson<UserPreferences>(js, PrefsPath);
             if (loadedPrefs != null)
             {
                 if (loadedPrefs.enabledWaystoneRuleIds == null) loadedPrefs.enabledWaystoneRuleIds = new List<string>();
                 if (loadedPrefs.mutedUsers == null) loadedPrefs.mutedUsers = new List<string>();
+                if (loadedPrefs.windowLayouts == null) loadedPrefs.windowLayouts = new Dictionary<string, SavedWindowRect>(StringComparer.OrdinalIgnoreCase);
                 Prefs = loadedPrefs;
             }
             else
@@ -443,6 +480,7 @@ namespace ExilePulse
             if (updated == null) return;
             if (updated.enabledWaystoneRuleIds == null) updated.enabledWaystoneRuleIds = new List<string>();
             if (updated.mutedUsers == null) updated.mutedUsers = new List<string>();
+            if (updated.windowLayouts == null) updated.windowLayouts = new Dictionary<string, SavedWindowRect>(StringComparer.OrdinalIgnoreCase);
             Prefs = updated;
             try
             {

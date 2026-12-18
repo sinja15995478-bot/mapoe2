@@ -146,6 +146,55 @@ namespace ExilePulse
         [DllImport("user32.dll", SetLastError = true)]
         public static extern bool DestroyIcon(IntPtr hIcon);
 
+        private const uint PROCESS_QUERY_LIMITED_INFORMATION = 0x1000;
+
+        [DllImport("kernel32.dll", SetLastError = true)]
+        private static extern IntPtr OpenProcess(uint dwDesiredAccess, bool bInheritHandle, int dwProcessId);
+
+        [DllImport("kernel32.dll", SetLastError = true)]
+        private static extern bool CloseHandle(IntPtr hObject);
+
+        [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+        private static extern bool QueryFullProcessImageName(IntPtr hProcess, int dwFlags, StringBuilder lpExeName, ref int lpdwSize);
+
+        public static string TryGetRunningPoE2Directory()
+        {
+            try
+            {
+                Process[] procs = Process.GetProcesses();
+                foreach (Process p in procs)
+                {
+                    try
+                    {
+                        string pname = p.ProcessName ?? "";
+                        if (pname.IndexOf("PathOfExile", StringComparison.OrdinalIgnoreCase) < 0) continue;
+
+                        IntPtr hProc = OpenProcess(PROCESS_QUERY_LIMITED_INFORMATION, false, p.Id);
+                        if (hProc != IntPtr.Zero)
+                        {
+                            try
+                            {
+                                StringBuilder sb = new StringBuilder(1024);
+                                int cap = sb.Capacity;
+                                if (QueryFullProcessImageName(hProc, 0, sb, ref cap) && cap > 0)
+                                {
+                                    string dir = System.IO.Path.GetDirectoryName(sb.ToString());
+                                    if (!string.IsNullOrEmpty(dir)) return dir;
+                                }
+                            }
+                            finally
+                            {
+                                CloseHandle(hProc);
+                            }
+                        }
+                    }
+                    catch { }
+                }
+            }
+            catch { }
+            return null;
+        }
+
         public static bool IsKeyDown(uint vk)
         {
             return (GetAsyncKeyState((int)vk) & 0x8000) != 0;

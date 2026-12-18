@@ -25,6 +25,7 @@ namespace ExilePulse
         private Timer _timer;
         private long _lastOffset;
         private int _whisperSeq;
+        private int _detectTickCounter;
         private readonly object _sync = new object();
         private readonly List<TradeWhisperEvent> _whispers = new List<TradeWhisperEvent>();
 
@@ -33,39 +34,113 @@ namespace ExilePulse
 
         public event Action<string> ZoneChanged;
         public event Action<TradeWhisperEvent> WhisperReceived;
+        public event Action<string> LogFileDetected;
 
         public ClientLogWatcher()
+            : this(null)
         {
-            AutoDetectLogFile();
+        }
+
+        public ClientLogWatcher(string savedLogPath)
+        {
+            if (!string.IsNullOrWhiteSpace(savedLogPath) && File.Exists(savedLogPath))
+            {
+                SetLogFile(savedLogPath);
+            }
+            else
+            {
+                AutoDetectLogFile();
+            }
             _timer = new Timer(PollCallback, null, 1500, 1000);
         }
 
-        public void AutoDetectLogFile()
+        public bool AutoDetectLogFile()
         {
-            string[] candidates = new string[]
+            // 1. Live running PoE2 process directory (works for KakaoGames, Steam, Standalone, custom drives!)
+            string liveDir = NativeMethods.TryGetRunningPoE2Directory();
+            if (!string.IsNullOrEmpty(liveDir))
             {
-                @"C:\Program Files (x86)\Steam\steamapps\common\Path of Exile 2\logs\Client.txt",
-                @"D:\SteamLibrary\steamapps\common\Path of Exile 2\logs\Client.txt",
-                @"E:\SteamLibrary\steamapps\common\Path of Exile 2\logs\Client.txt",
-                @"C:\Program Files (x86)\Grinding Gear Games\Path of Exile 2\logs\Client.txt",
-                @"C:\Daum Games\Path of Exile 2\logs\Client.txt",
-                @"D:\Path of Exile 2\logs\Client.txt"
+                string liveLog = Path.Combine(liveDir, "logs", "Client.txt");
+                if (File.Exists(liveLog))
+                {
+                    SetLogFile(liveLog);
+                    return true;
+                }
+            }
+
+            List<string> candidates = new List<string>();
+
+            // 2. Parse Steam libraryfolders.vdf for custom Steam library drives
+            string[] steamRoots = new string[]
+            {
+                @"C:\Program Files (x86)\Steam",
+                @"C:\Program Files\Steam"
             };
+            foreach (string sr in steamRoots)
+            {
+                string vdf = Path.Combine(sr, "steamapps", "libraryfolders.vdf");
+                if (File.Exists(vdf))
+                {
+                    try
+                    {
+                        string content = File.ReadAllText(vdf, Encoding.UTF8);
+                        MatchCollection mc = Regex.Matches(content, "\"path\"\\s+\"([^\"]+)\"");
+                        foreach (Match m in mc)
+                        {
+                            string libPath = m.Groups[1].Value.Replace("\\\\", "\\");
+                            candidates.Add(Path.Combine(libPath, @"steamapps\common\Path of Exile 2\logs\Client.txt"));
+                        }
+                    }
+                    catch { }
+                }
+            }
+
+            // 3. Scan all fixed local drives for KakaoGames / Daum Games / GGG / Steam PoE2 folders
+            string[] relPaths = new string[]
+            {
+                @"KakaoGames\Path of Exile 2\logs\Client.txt",
+                @"Daum Games\Path of Exile 2\logs\Client.txt",
+                @"Program Files (x86)\Grinding Gear Games\Path of Exile 2\logs\Client.txt",
+                @"Program Files\Grinding Gear Games\Path of Exile 2\logs\Client.txt",
+                @"Program Files (x86)\Steam\steamapps\common\Path of Exile 2\logs\Client.txt",
+                @"SteamLibrary\steamapps\common\Path of Exile 2\logs\Client.txt",
+                @"Games\Path of Exile 2\logs\Client.txt",
+                @"Path of Exile 2\logs\Client.txt"
+            };
+            try
+            {
+                foreach (DriveInfo drv in DriveInfo.GetDrives())
+                {
+                    if (drv.DriveType != DriveType.Fixed || !drv.IsReady) continue;
+                    foreach (string rel in relPaths)
+                    {
+                        candidates.Add(Path.Combine(drv.RootDirectory.FullName, rel));
+                    }
+                }
+            }
+            catch { }
 
             foreach (string path in candidates)
             {
-                if (File.Exists(path))
+                try
                 {
-                    SetLogFile(path);
-                    return;
+                    if (File.Exists(path))
+                    {
+                        SetLogFile(path);
+                        return true;
+                    }
                 }
+                catch { }
             }
+            return false;
         }
 
         public void SetLogFile(string path)
         {
+            bool changed = false;
             lock (_sync)
             {
+                changed = !string.Equals(LogFilePath, path, StringComparison.OrdinalIgnoreCase);
                 LogFilePath = path;
                 _lastOffset = 0;
                 if (!string.IsNullOrEmpty(path) && File.Exists(path))
@@ -74,6 +149,11 @@ namespace ExilePulse
                     _lastOffset = Math.Max(0, fi.Length - 16384);
                     ReadNewLines();
                 }
+            }
+            if (changed && !string.IsNullOrEmpty(path))
+            {
+                Action<string> h = LogFileDetected;
+                if (h != null) h(path);
             }
         }
 
@@ -144,6 +224,26 @@ namespace ExilePulse
         {
             lock (_sync)
             {
+                if (string.IsNullOrEmpty(LogFilePath) || !File.Exists(LogFilePath))
+                {
+                    _detectTickCounter++;
+                    if (_detectTickCounter % 6 == 0)
+                    {
+                        string liveDir = NativeMethods.TryGetRunningPoE2Directory();
+                        if (!string.IsNullOrEmpty(liveDir))
+                        {
+                            string liveLog = Path.Combine(liveDir, "logs", "Client.txt");
+                            if (File.Exists(liveLog))
+                            {
+                                LogFilePath = liveLog;
+                                FileInfo fi = new FileInfo(liveLog);
+                                _lastOffset = Math.Max(0, fi.Length - 16384);
+                                Action<string> h = LogFileDetected;
+                                if (h != null) h(liveLog);
+                            }
+                        }
+                    }
+                }
                 ReadNewLines();
             }
         }

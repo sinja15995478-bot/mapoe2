@@ -11,6 +11,7 @@ namespace ExilePulse
         private static readonly Regex ClassRx = new Regex(@"^(?:아이템 종류|Item Class):\s*(.+)$", RegexOptions.IgnoreCase | RegexOptions.Compiled);
         private static readonly Regex IlvlRx = new Regex(@"^(?:아이템 레벨|Item Level):\s*(\d+)", RegexOptions.IgnoreCase | RegexOptions.Compiled);
         private static readonly Regex QualRx = new Regex(@"^(?:퀄리티|Quality):\s*\+?(\d+)%", RegexOptions.IgnoreCase | RegexOptions.Compiled);
+        private static readonly Regex StackRx = new Regex(@"^(?:중첩 크기|Stack Size):\s*([\d,]+)", RegexOptions.IgnoreCase | RegexOptions.Compiled);
         private static readonly Regex PhysRx = new Regex(@"^(?:물리 피해|Physical Damage):\s*(\d+)-(\d+)", RegexOptions.IgnoreCase | RegexOptions.Compiled);
         private static readonly Regex EleRx = new Regex(@"^(?:원소 피해|Elemental Damage):\s*(.+)", RegexOptions.IgnoreCase | RegexOptions.Compiled);
         private static readonly Regex ApsRx = new Regex(@"^(?:초당 공격 횟수|Attacks per Second):\s*([0-9.]+)", RegexOptions.IgnoreCase | RegexOptions.Compiled);
@@ -166,6 +167,14 @@ namespace ExilePulse
                     if ((m = QualRx.Match(line)).Success)
                     {
                         item.Quality = int.Parse(m.Groups[1].Value, CultureInfo.InvariantCulture);
+                        isMetaSection = true;
+                        continue;
+                    }
+                    if ((m = StackRx.Match(line)).Success)
+                    {
+                        int stVal;
+                        if (int.TryParse(m.Groups[1].Value.Replace(",", ""), NumberStyles.Any, CultureInfo.InvariantCulture, out stVal) && stVal > 0)
+                            item.StackSize = stVal;
                         isMetaSection = true;
                         continue;
                     }

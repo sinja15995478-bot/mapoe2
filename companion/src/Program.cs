@@ -46,6 +46,7 @@ namespace ExilePulse
 
         private static NotifyIcon _trayIcon;
         private static ToolStripMenuItem _gameOnlyMenuItem;
+        private static ToolStripMenuItem _autoStartMenuItem;
         private static HwndSource _hotkeySink;
         private static IntPtr _kbHookHandle = IntPtr.Zero;
         private static NativeMethods.LowLevelKeyboardProc _kbHookProc;
@@ -146,6 +147,7 @@ namespace ExilePulse
             if (_stashHighlight == null)
             {
                 _stashHighlight = new StashHighlightWindow();
+                WindowLayoutHelper.Attach(_stashHighlight, _repo, "stash_highlight", true);
             }
             return _stashHighlight;
         }
@@ -155,6 +157,7 @@ namespace ExilePulse
             if (_sessionHud == null)
             {
                 _sessionHud = new SessionTrackerWindow(_repo, _stashService);
+                WindowLayoutHelper.Attach(_sessionHud, _repo, "session", false);
             }
             return _sessionHud;
         }
@@ -164,6 +167,7 @@ namespace ExilePulse
             if (_quickNote == null)
             {
                 _quickNote = new QuickNoteWindow(_repo);
+                WindowLayoutHelper.Attach(_quickNote, _repo, "note", true);
             }
             return _quickNote;
         }
@@ -173,6 +177,7 @@ namespace ExilePulse
             if (_actHud == null)
             {
                 _actHud = new ActHudWindow(_repo);
+                WindowLayoutHelper.Attach(_actHud, _repo, "act", false);
                 if (_logWatcher != null && !string.IsNullOrEmpty(_logWatcher.CurrentZone))
                 {
                     _actHud.OnZoneDetected(_logWatcher.CurrentZone);
@@ -199,6 +204,7 @@ namespace ExilePulse
                             GetStashHighlight().ShowTarget(w.stashTab, w.itemName, w.posLeft, w.posTop);
                         }
                     });
+                WindowLayoutHelper.Attach(_tradeHud, _repo, "trade", false);
             }
             return _tradeHud;
         }
@@ -208,6 +214,7 @@ namespace ExilePulse
             if (_chatHud == null)
             {
                 _chatHud = new ChatHudWindow(_chatService, _repo);
+                WindowLayoutHelper.Attach(_chatHud, _repo, "chat", true);
             }
             return _chatHud;
         }
@@ -217,6 +224,7 @@ namespace ExilePulse
             if (_cheatHud == null)
             {
                 _cheatHud = new CheatSheetWindow(_repo);
+                WindowLayoutHelper.Attach(_cheatHud, _repo, "cheat", false);
             }
             return _cheatHud;
         }
@@ -246,7 +254,15 @@ namespace ExilePulse
                 _app.ShutdownMode = ShutdownMode.OnExplicitShutdown;
 
                 _repo = new DataRepository(rootDir);
-                _logWatcher = new ClientLogWatcher();
+                _logWatcher = new ClientLogWatcher(_repo.Prefs != null ? _repo.Prefs.clientTxtPath : null);
+                _logWatcher.LogFileDetected += delegate(string detectedPath)
+                {
+                    if (_repo != null && _repo.Prefs != null && !string.Equals(_repo.Prefs.clientTxtPath, detectedPath, StringComparison.OrdinalIgnoreCase))
+                    {
+                        _repo.Prefs.clientTxtPath = detectedPath;
+                        _repo.SavePrefs(_repo.Prefs);
+                    }
+                };
                 _chatService = new ChatRoomService();
                 _stashService = new StashOAuthService(_repo, LocalBridgeServer.DefaultPort);
 
@@ -264,6 +280,7 @@ namespace ExilePulse
                     delegate { ToggleWindow(GetCheatHud()); },
                     delegate { OpenWebDashboard(); }
                 );
+                WindowLayoutHelper.Attach(_toolbar, _repo, "toolbar", false);
 
                 _logWatcher.ZoneChanged += delegate(string zone)
                 {
@@ -325,11 +342,18 @@ namespace ExilePulse
 
                 _toolbar.Show();
 
-                // Background GitHub Releases auto-update check (silent when already up-to-date)
+                // Background GitHub Releases auto-update + 6h market data hot-update check (silent when already up-to-date)
                 ThreadPool.QueueUserWorkItem(delegate
                 {
                     Thread.Sleep(5000);
                     CheckAppUpdateAsync(true);
+                    Thread.Sleep(3000);
+                    try
+                    {
+                        string dataMsg;
+                        _repo.CheckAndApplyRemoteUpdate(out dataMsg);
+                    }
+                    catch { }
                 });
 
                 if (!string.IsNullOrEmpty(protocolUri))
@@ -581,6 +605,15 @@ namespace ExilePulse
             };
             menu.Items.Add(_gameOnlyMenuItem);
 
+            _autoStartMenuItem = new ToolStripMenuItem("🚀 Windows 시작 시 자동 실행");
+            _autoStartMenuItem.CheckOnClick = true;
+            _autoStartMenuItem.Checked = IsWindowsAutoStartEnabled();
+            _autoStartMenuItem.Click += delegate
+            {
+                SetWindowsAutoStart(_autoStartMenuItem.Checked);
+            };
+            menu.Items.Add(_autoStartMenuItem);
+
             ToolStripMenuItem unlockHudItem = new ToolStripMenuItem("액트 · 파밍 HUD 클릭 통과 잠금 해제");
             unlockHudItem.Click += delegate
             {
@@ -591,6 +624,23 @@ namespace ExilePulse
                 });
             };
             menu.Items.Add(unlockHudItem);
+
+            ToolStripMenuItem resetPosItem = new ToolStripMenuItem("📌 모든 HUD 저장 위치 초기화");
+            resetPosItem.Click += delegate
+            {
+                app.Dispatcher.BeginInvoke((Action)delegate
+                {
+                    WindowLayoutHelper.ClearAllLayouts(_repo);
+                    if (_toolbar != null)
+                    {
+                        _toolbar.Top = 8;
+                        _toolbar.Left = Math.Max(20, (SystemParameters.WorkArea.Width - _toolbar.ActualWidth) / 2.0);
+                    }
+                    if (_trayIcon != null)
+                        _trayIcon.ShowBalloonTip(2000, "ExilePulse", "모든 HUD 위치가 기본값으로 초기화되었습니다.", ToolTipIcon.Info);
+                });
+            };
+            menu.Items.Add(resetPosItem);
 
             menu.Items.Add(new ToolStripSeparator());
 
@@ -1008,6 +1058,42 @@ namespace ExilePulse
             }
         }
 
+        private static bool IsWindowsAutoStartEnabled()
+        {
+            try
+            {
+                using (Microsoft.Win32.RegistryKey key = Microsoft.Win32.Registry.CurrentUser.OpenSubKey(@"Software\Microsoft\Windows\CurrentVersion\Run", false))
+                {
+                    if (key == null) return false;
+                    object val = key.GetValue("ExilePulse");
+                    return val != null && !string.IsNullOrWhiteSpace(Convert.ToString(val));
+                }
+            }
+            catch { return false; }
+        }
+
+        private static void SetWindowsAutoStart(bool enabled)
+        {
+            try
+            {
+                using (Microsoft.Win32.RegistryKey key = Microsoft.Win32.Registry.CurrentUser.CreateSubKey(@"Software\Microsoft\Windows\CurrentVersion\Run"))
+                {
+                    if (key == null) return;
+                    if (enabled)
+                    {
+                        string exePath = Process.GetCurrentProcess().MainModule.FileName;
+                        if (!string.IsNullOrEmpty(exePath))
+                            key.SetValue("ExilePulse", "\"" + exePath + "\"");
+                    }
+                    else
+                    {
+                        key.DeleteValue("ExilePulse", false);
+                    }
+                }
+            }
+            catch { }
+        }
+
         private static void RegisterCustomUrlProtocol()
         {
             try
@@ -1143,6 +1229,24 @@ namespace ExilePulse
                 return 13;
             }
             emit("[PASS] SelfUpdater GitHub Releases SemVer comparison verified");
+
+            // 3d. Test real Korean PoE2 wording ("생명력 최대치 +118") and Currency Stack instant pricing ("소멸의 오브", 중첩 크기: 5/20)
+            ParsedItem koReal = ItemParser.Parse("아이템 종류: 반지\n아이템 희귀도: 희귀\n테스트 반지\n자수정 반지\n--------\n생명력 최대치 +118\n에너지 보호막 최대치 +95", repo.ModWeights, repo.Waystones, null);
+            if (koReal == null || koReal.Mods.Count < 2 || koReal.Mods[0].RuleId != "max_life" || koReal.Mods[1].RuleId != "max_es")
+            {
+                emit("FAIL: Real Korean PoE2 wording ('생명력 최대치' / '에너지 보호막 최대치') not recognized.");
+                File.WriteAllText(logPath, log.ToString(), Encoding.UTF8);
+                return 14;
+            }
+            ParsedItem curStack = ItemParser.Parse("아이템 종류: 중첩 가능 화폐\n아이템 희귀도: 화폐\n소멸의 오브\n--------\n중첩 크기: 5/20", repo.ModWeights, repo.Waystones, null);
+            double unitEx;
+            if (curStack == null || curStack.StackSize != 5 || !PriceEngine.TryLookupCatalogUnitEx(curStack, repo, out unitEx) || unitEx <= 0)
+            {
+                emit("FAIL: Currency stack instant pricing failed.");
+                File.WriteAllText(logPath, log.ToString(), Encoding.UTF8);
+                return 15;
+            }
+            emit(string.Format("[PASS] Korean PoE2 Mod Wording & Currency Stack Pricing -> 소멸의 오브 x{0} (개당 {1:0.0} Ex)", curStack.StackSize, unitEx));
 
             // 4. Test Waystone custom rule filtering (CI disables extra_chaos)
             HashSet<string> ciRules = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "ele_weakness", "less_recovery", "monster_crit", "burning_ground", "monster_speed" };

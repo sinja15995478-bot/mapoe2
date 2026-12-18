@@ -1,7 +1,7 @@
 {
   "appName": "ExilePulse",
   "game": "Path of Exile 2",
-  "dataVersion": "1.0.2-20261218",
+  "dataVersion": "1.1.0-20261218",
   "league": "Conquerors of Wraeclast",
   "tradeRealm": "poe2",
   "oauthClientId": "",
@@ -16,12 +16,12 @@
     "https://sinja15995478-bot.github.io"
   ],
   "chatNotice": "자유 수다 공간입니다. 여기서 버스·대리·거래 구인 시 발생하는 사기 피해에 대해 일절 보장하지 않습니다.",
-  "updatedAt": "2026-12-18T21:37:13+09:00",
+  "updatedAt": "2026-12-18T22:45:00+09:00",
   "patchNotes": [
-    "v1.0.2: ExilePulse.exe 자체 GitHub Releases 자동 업데이트(시작 시 자동 확인 · 트레이 수동 확인 · 개인 설정 유지 · 자동 교체 재실행) 추가",
-    "v1.0.1: 인게임 HUD [웹 ↗] 및 [웹 상세 분석 ↗]이 배포 웹사이트(GitHub Pages)로 즉시 연결되도록 수정 + 창고 자산 메뉴 정리",
-    "한국 공식 거래소(poe.kakaogames.com) 실시간 Trade2 API 자동 조회·중앙값 계산·고급 복사(Ctrl+Alt+C) 완벽 지원",
-    "빠른 인스펙트(Alt+Q) · 창고 정규식(Alt+Shift+F) · 은신처(F5) · 거래 위치 표시 · 액트 클릭 통과 HUD · 글로벌 수다방"
+    "v1.1.0: 화폐·룬·영혼핵·징조·파편 중첩 수량 즉시 실시간 환산(0ms) 및 한글 실클라이언트 옵션(생명력 최대치 등) 정밀 인식",
+    "실행 중인 PoE2 프로세스(카카오게임즈/스팀/전체 드라이브)에서 Client.txt 자동 탐지 및 경로 영구 저장",
+    "모든 HUD 창 위치·크기 자동 기억(멀티모니터 안전 클램핑) · Windows 시작 시 자동 실행 · 시작 시 백그라운드 시세 자동 동기화",
+    "ExilePulse.exe 자체 GitHub Releases 자동 업데이트 및 한국 공식 거래소(poe.kakaogames.com) 실시간 Trade2 API 연동"
   ],
   "files": {
     "currencies": "currencies.json",
