@@ -18,6 +18,7 @@ $wpfDir = "C:\Windows\Microsoft.NET\Framework64\v4.0.30319\WPF"
 $netDir = "C:\Windows\Microsoft.NET\Framework64\v4.0.30319"
 
 $sources = Get-ChildItem -Path $srcDir -Filter "*.cs" | ForEach-Object { $_.FullName }
+$iconPath = Join-Path $scriptDir "assets\exilepulse.ico"
 
 $argsList = @(
     "/nologo",
@@ -35,7 +36,11 @@ $argsList = @(
     "/r:$netDir\System.Drawing.dll",
     "/r:$netDir\System.Web.Extensions.dll",
     "/r:$netDir\System.Core.dll"
-) + $sources
+)
+if (Test-Path $iconPath) {
+    $argsList += "/win32icon:$iconPath"
+}
+$argsList += $sources
 
 Write-Host "Building ExilePulse.exe..." -ForegroundColor Cyan
 & $csc @argsList

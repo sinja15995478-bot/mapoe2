@@ -165,8 +165,8 @@ namespace ExilePulse
 
                 btn.Click += delegate
                 {
-                    ExecuteGameCommand(captured.command);
                     Hide();
+                    ExecuteGameCommand(captured.command);
                 };
                 _listPanel.Children.Add(btn);
             }

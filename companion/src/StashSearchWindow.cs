@@ -132,8 +132,9 @@ namespace ExilePulse
             {
                 if (e.Key == Key.Enter && !string.IsNullOrWhiteSpace(_customRegexBox.Text))
                 {
-                    ApplyRegexToStash(_customRegexBox.Text.Trim());
+                    string rx = _customRegexBox.Text.Trim();
                     Hide();
+                    ApplyRegexToStash(rx);
                 }
             };
             Grid.SetColumn(_customRegexBox, 0);
@@ -154,8 +155,9 @@ namespace ExilePulse
             {
                 if (!string.IsNullOrWhiteSpace(_customRegexBox.Text))
                 {
-                    ApplyRegexToStash(_customRegexBox.Text.Trim());
+                    string rx = _customRegexBox.Text.Trim();
                     Hide();
+                    ApplyRegexToStash(rx);
                 }
             };
             Grid.SetColumn(applyBtn, 2);
@@ -239,8 +241,8 @@ namespace ExilePulse
 
                 btn.Click += delegate
                 {
-                    ApplyRegexToStash(captured.regex);
                     Hide();
+                    ApplyRegexToStash(captured.regex);
                 };
                 _listPanel.Children.Add(btn);
             }

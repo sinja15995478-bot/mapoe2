@@ -34,11 +34,12 @@ namespace ExilePulse
             string[] safeZones = new string[]
             {
                 "Hideout", "은신처",
+                "_town", "G_Endgame_Town",
                 "Clearfell Encampment", "클리어펠 야영지",
-                "Ardura Caravan", "아르두라 대상단",
-                "Ziggurat Encampment", "지구라트 야영지",
+                "Ardura Caravan", "아르두라 대상단", "아르듀라 카라반",
+                "Ziggurat Encampment", "지구라트 야영지", "지구라트 피난처",
                 "Kingsmarch", "킹스마치",
-                "The Rogue Harbour", "도둑 항구"
+                "남은 모든 것", "The Rogue Harbour", "도둑 항구"
             };
             foreach (string s in safeZones)
             {

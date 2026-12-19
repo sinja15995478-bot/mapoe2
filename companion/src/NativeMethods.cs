@@ -18,6 +18,7 @@ namespace ExilePulse
         public const uint MOD_SHIFT = 0x0004;
         public const uint MOD_NOREPEAT = 0x4000;
 
+        public const uint VK_A = 0x41;
         public const uint VK_C = 0x43;
         public const uint VK_D = 0x44;
         public const uint VK_E = 0x45;
@@ -121,6 +122,18 @@ namespace ExilePulse
 
         [DllImport("user32.dll", SetLastError = true)]
         public static extern bool SetForegroundWindow(IntPtr hWnd);
+
+        [DllImport("user32.dll", SetLastError = true)]
+        public static extern bool BringWindowToTop(IntPtr hWnd);
+
+        [DllImport("user32.dll", SetLastError = true)]
+        public static extern bool AttachThreadInput(uint idAttach, uint idAttachTo, bool fAttach);
+
+        [DllImport("user32.dll", SetLastError = true)]
+        public static extern uint MapVirtualKey(uint uCode, uint uMapType);
+
+        [DllImport("kernel32.dll")]
+        public static extern uint GetCurrentThreadId();
 
         [DllImport("user32.dll", SetLastError = true)]
         public static extern uint GetWindowThreadProcessId(IntPtr hWnd, out uint lpdwProcessId);
@@ -256,77 +269,126 @@ namespace ExilePulse
             return IntPtr.Zero;
         }
 
+        public static bool FocusPoE2Window(out IntPtr poeHwnd)
+        {
+            poeHwnd = FindPoE2Window();
+            if (poeHwnd == IntPtr.Zero) return false;
+
+            IntPtr fg = GetForegroundWindow();
+            if (fg != poeHwnd)
+            {
+                uint curTid = GetCurrentThreadId();
+                uint dummyPid;
+                uint fgTid = fg != IntPtr.Zero ? GetWindowThreadProcessId(fg, out dummyPid) : 0;
+                uint targetTid = GetWindowThreadProcessId(poeHwnd, out dummyPid);
+
+                bool attachedFg = false;
+                bool attachedTarget = false;
+                try
+                {
+                    if (fgTid != 0 && fgTid != curTid) attachedFg = AttachThreadInput(curTid, fgTid, true);
+                    if (targetTid != 0 && targetTid != curTid) attachedTarget = AttachThreadInput(curTid, targetTid, true);
+                    BringWindowToTop(poeHwnd);
+                    SetForegroundWindow(poeHwnd);
+                }
+                finally
+                {
+                    if (attachedTarget) AttachThreadInput(curTid, targetTid, false);
+                    if (attachedFg) AttachThreadInput(curTid, fgTid, false);
+                }
+                Thread.Sleep(110);
+            }
+            else
+            {
+                Thread.Sleep(35);
+            }
+            return true;
+        }
+
+        private static void SendSingleKey(ushort vk, bool keyUp)
+        {
+            INPUT[] arr = new INPUT[] { MakeKey(vk, keyUp) };
+            SendInput(1, arr, Marshal.SizeOf(typeof(INPUT)));
+        }
+
+        private static void PressKey(ushort vk, int holdMs)
+        {
+            SendSingleKey(vk, false);
+            Thread.Sleep(holdMs);
+            SendSingleKey(vk, true);
+        }
+
+        private static void PressChord(ushort modVk, ushort keyVk, int holdMs)
+        {
+            SendSingleKey(modVk, false);
+            Thread.Sleep(25);
+            SendSingleKey(keyVk, false);
+            Thread.Sleep(holdMs);
+            SendSingleKey(keyVk, true);
+            Thread.Sleep(25);
+            SendSingleKey(modVk, true);
+        }
+
+        private static void ReleaseModifiers()
+        {
+            INPUT[] rel = new INPUT[]
+            {
+                MakeKey((ushort)VK_CONTROL, true),
+                MakeKey((ushort)VK_SHIFT, true),
+                MakeKey((ushort)VK_MENU, true)
+            };
+            SendInput((uint)rel.Length, rel, Marshal.SizeOf(typeof(INPUT)));
+        }
+
         public static void SendCtrlC()
         {
-            // Release any modifier/trigger keys (Ctrl+D, Alt+E, Alt+Q) before cleanly sending Ctrl+C
-            INPUT[] inputs = new INPUT[9];
-            inputs[0] = MakeKey((ushort)VK_D, true);
-            inputs[1] = MakeKey((ushort)VK_E, true);
-            inputs[2] = MakeKey((ushort)VK_Q, true);
-            inputs[3] = MakeKey((ushort)VK_MENU, true);
-            inputs[4] = MakeKey((ushort)VK_SHIFT, true);
-            inputs[5] = MakeKey((ushort)VK_CONTROL, false);
-            inputs[6] = MakeKey((ushort)VK_C, false);
-            inputs[7] = MakeKey((ushort)VK_C, true);
-            inputs[8] = MakeKey((ushort)VK_CONTROL, true);
-            SendInput((uint)inputs.Length, inputs, Marshal.SizeOf(typeof(INPUT)));
+            // Release any trigger keys (Ctrl+D, Alt+E, Alt+Q) before cleanly sending held Ctrl+C
+            INPUT[] rel = new INPUT[]
+            {
+                MakeKey((ushort)VK_D, true),
+                MakeKey((ushort)VK_E, true),
+                MakeKey((ushort)VK_Q, true),
+                MakeKey((ushort)VK_MENU, true),
+                MakeKey((ushort)VK_SHIFT, true)
+            };
+            SendInput((uint)rel.Length, rel, Marshal.SizeOf(typeof(INPUT)));
+            Thread.Sleep(20);
+            PressChord((ushort)VK_CONTROL, (ushort)VK_C, 30);
         }
 
         public static bool SendClipboardAsPoEChat()
         {
-            IntPtr poeHwnd = FindPoE2Window();
-            if (poeHwnd == IntPtr.Zero) return false;
+            IntPtr poeHwnd;
+            if (!FocusPoE2Window(out poeHwnd)) return false;
 
-            SetForegroundWindow(poeHwnd);
-            Thread.Sleep(55);
+            ReleaseModifiers();
+            Thread.Sleep(30);
 
-            // Enter -> Ctrl+V -> Enter (1 click = 1 single chat message)
-            INPUT[] openChat = new INPUT[] { MakeKey((ushort)VK_RETURN, false), MakeKey((ushort)VK_RETURN, true) };
-            SendInput((uint)openChat.Length, openChat, Marshal.SizeOf(typeof(INPUT)));
-            Thread.Sleep(35);
-
-            INPUT[] paste = new INPUT[]
-            {
-                MakeKey((ushort)VK_CONTROL, false),
-                MakeKey((ushort)VK_V, false),
-                MakeKey((ushort)VK_V, true),
-                MakeKey((ushort)VK_CONTROL, true)
-            };
-            SendInput((uint)paste.Length, paste, Marshal.SizeOf(typeof(INPUT)));
-            Thread.Sleep(35);
-
-            INPUT[] commit = new INPUT[] { MakeKey((ushort)VK_RETURN, false), MakeKey((ushort)VK_RETURN, true) };
-            SendInput((uint)commit.Length, commit, Marshal.SizeOf(typeof(INPUT)));
+            // Enter -> Ctrl+A -> Ctrl+V -> Enter (held scan-code keystrokes so PoE2 DirectX never drops input!)
+            PressKey((ushort)VK_RETURN, 35);
+            Thread.Sleep(85);
+            PressChord((ushort)VK_CONTROL, (ushort)VK_A, 25);
+            Thread.Sleep(25);
+            PressChord((ushort)VK_CONTROL, (ushort)VK_V, 35);
+            Thread.Sleep(65);
+            PressKey((ushort)VK_RETURN, 35);
             return true;
         }
 
         public static bool SendStashSearchRegexToPoE()
         {
-            IntPtr poeHwnd = FindPoE2Window();
-            if (poeHwnd == IntPtr.Zero) return false;
+            IntPtr poeHwnd;
+            if (!FocusPoE2Window(out poeHwnd)) return false;
 
-            SetForegroundWindow(poeHwnd);
-            Thread.Sleep(55);
+            ReleaseModifiers();
+            Thread.Sleep(30);
 
-            // Ctrl+F -> Ctrl+V (focuses stash search box & pastes regex — 1 click = 1 search fill)
-            INPUT[] focusSearch = new INPUT[]
-            {
-                MakeKey((ushort)VK_CONTROL, false),
-                MakeKey((ushort)VK_F, false),
-                MakeKey((ushort)VK_F, true),
-                MakeKey((ushort)VK_CONTROL, true)
-            };
-            SendInput((uint)focusSearch.Length, focusSearch, Marshal.SizeOf(typeof(INPUT)));
-            Thread.Sleep(45);
-
-            INPUT[] paste = new INPUT[]
-            {
-                MakeKey((ushort)VK_CONTROL, false),
-                MakeKey((ushort)VK_V, false),
-                MakeKey((ushort)VK_V, true),
-                MakeKey((ushort)VK_CONTROL, true)
-            };
-            SendInput((uint)paste.Length, paste, Marshal.SizeOf(typeof(INPUT)));
+            // Ctrl+F -> Ctrl+A -> Ctrl+V (focuses stash search box, clears old text, pastes regex)
+            PressChord((ushort)VK_CONTROL, (ushort)VK_F, 35);
+            Thread.Sleep(75);
+            PressChord((ushort)VK_CONTROL, (ushort)VK_A, 25);
+            Thread.Sleep(25);
+            PressChord((ushort)VK_CONTROL, (ushort)VK_V, 35);
             return true;
         }
 
@@ -342,6 +404,7 @@ namespace ExilePulse
             INPUT input = new INPUT();
             input.type = INPUT_KEYBOARD;
             input.U.ki.wVk = vk;
+            input.U.ki.wScan = (ushort)MapVirtualKey(vk, 0);
             input.U.ki.dwFlags = keyUp ? KEYEVENTF_KEYUP : 0;
             return input;
         }

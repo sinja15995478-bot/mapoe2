@@ -1,7 +1,7 @@
 {
   "appName": "ExilePulse",
   "game": "Path of Exile 2",
-  "dataVersion": "1.1.0-20261219",
+  "dataVersion": "1.2.0-20261219",
   "league": "Conquerors of Wraeclast",
   "tradeRealm": "poe2",
   "oauthClientId": "",
@@ -16,12 +16,12 @@
     "https://sinja15995478-bot.github.io"
   ],
   "chatNotice": "자유 수다 공간입니다. 여기서 버스·대리·거래 구인 시 발생하는 사기 피해에 대해 일절 보장하지 않습니다.",
-  "updatedAt": "2026-12-19T09:37:16+09:00",
+  "updatedAt": "2026-12-19T13:05:00+09:00",
   "patchNotes": [
-    "v1.1.0: 화폐·룬·영혼핵·징조·파편 중첩 수량 즉시 실시간 환산(0ms) 및 한글 실클라이언트 옵션(생명력 최대치 등) 정밀 인식",
-    "실행 중인 PoE2 프로세스(카카오게임즈/스팀/전체 드라이브)에서 Client.txt 자동 탐지 및 경로 영구 저장",
-    "모든 HUD 창 위치·크기 자동 기억(멀티모니터 안전 클램핑) · Windows 시작 시 자동 실행 · 시작 시 백그라운드 시세 자동 동기화",
-    "ExilePulse.exe 자체 GitHub Releases 자동 업데이트 및 한국 공식 거래소(poe.kakaogames.com) 실시간 Trade2 API 연동"
+    "v1.2.0: 오리지널 다크레드·골드 EP 고해상도 멀티사이즈 exe·트레이·웹 아이콘 적용",
+    "카카오게임즈 PoE2 KakaoClient.txt 및 'Path of Exile2' 자동 탐지 + [LOADING SCREEN]·Area ID(G1~G6) 실시간 위치 자동 감지 완벽 수정",
+    "인게임 명령어(은신처 F5 · 남은몬스터 F6 · Alt+Shift+Q) 및 창고 정규식(Alt+Shift+F) 하드웨어 스캔코드·포커스 전환·키 유지시간 보강으로 PoE2 입력 안정화",
+    "실제 PoE2 1장~6장 전체 캠페인 56개 구역(카루이 4장·오리아스 5장·꿈/악몽 6장·영구 보너스 총망라) 및 HUD 1~6장 바로가기 탭·영구만 필터 추가"
   ],
   "files": {
     "currencies": "currencies.json",

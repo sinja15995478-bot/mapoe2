@@ -12,6 +12,8 @@ namespace ExilePulse
     {
         private static readonly Regex EnZoneRx = new Regex(@"You have entered ([^.\r\n]+)\.", RegexOptions.Compiled);
         private static readonly Regex KoZoneRx = new Regex(@":\s*([^\r\n:]+?)\s*지역에 입장했습니다", RegexOptions.Compiled);
+        private static readonly Regex GenAreaRx = new Regex(@"Generating level \d+ area ""([^""]+)""", RegexOptions.Compiled);
+        private static readonly Regex LoadingZoneRx = new Regex(@"\[LOADING SCREEN\]\s*\(([^)]+)\)", RegexOptions.Compiled);
 
         // Trade whisper patterns (EN & KR)
         private static readonly Regex EnWhisperRx = new Regex(
@@ -26,6 +28,7 @@ namespace ExilePulse
         private long _lastOffset;
         private int _whisperSeq;
         private int _detectTickCounter;
+        private string _pendingAreaId = "";
         private readonly object _sync = new object();
         private readonly List<TradeWhisperEvent> _whispers = new List<TradeWhisperEvent>();
 
@@ -54,21 +57,35 @@ namespace ExilePulse
             _timer = new Timer(PollCallback, null, 1500, 1000);
         }
 
+        private static string PickLogInDirectory(string gameDir)
+        {
+            if (string.IsNullOrEmpty(gameDir)) return null;
+            string logsDir = Path.Combine(gameDir, "logs");
+            string kakao = Path.Combine(logsDir, "KakaoClient.txt");
+            string std = Path.Combine(logsDir, "Client.txt");
+            bool hasKakao = File.Exists(kakao);
+            bool hasStd = File.Exists(std);
+            if (hasKakao && hasStd)
+            {
+                return File.GetLastWriteTimeUtc(kakao) >= File.GetLastWriteTimeUtc(std) ? kakao : std;
+            }
+            if (hasKakao) return kakao;
+            if (hasStd) return std;
+            return null;
+        }
+
         public bool AutoDetectLogFile()
         {
-            // 1. Live running PoE2 process directory (works for KakaoGames, Steam, Standalone, custom drives!)
+            // 1. Live running PoE2 process directory (works for KakaoGames PathOfExile_KG, Steam, Standalone, custom drives!)
             string liveDir = NativeMethods.TryGetRunningPoE2Directory();
-            if (!string.IsNullOrEmpty(liveDir))
+            string liveLog = PickLogInDirectory(liveDir);
+            if (!string.IsNullOrEmpty(liveLog))
             {
-                string liveLog = Path.Combine(liveDir, "logs", "Client.txt");
-                if (File.Exists(liveLog))
-                {
-                    SetLogFile(liveLog);
-                    return true;
-                }
+                SetLogFile(liveLog);
+                return true;
             }
 
-            List<string> candidates = new List<string>();
+            List<string> dirCandidates = new List<string>();
 
             // 2. Parse Steam libraryfolders.vdf for custom Steam library drives
             string[] steamRoots = new string[]
@@ -88,49 +105,65 @@ namespace ExilePulse
                         foreach (Match m in mc)
                         {
                             string libPath = m.Groups[1].Value.Replace("\\\\", "\\");
-                            candidates.Add(Path.Combine(libPath, @"steamapps\common\Path of Exile 2\logs\Client.txt"));
+                            dirCandidates.Add(Path.Combine(libPath, @"steamapps\common\Path of Exile 2"));
                         }
                     }
                     catch { }
                 }
             }
 
-            // 3. Scan all fixed local drives for KakaoGames / Daum Games / GGG / Steam PoE2 folders
-            string[] relPaths = new string[]
+            // 3. Scan all fixed local drives for KakaoGames / Daum Games (with or without space!) / GGG / Steam PoE2 folders
+            string[] relDirs = new string[]
             {
-                @"KakaoGames\Path of Exile 2\logs\Client.txt",
-                @"Daum Games\Path of Exile 2\logs\Client.txt",
-                @"Program Files (x86)\Grinding Gear Games\Path of Exile 2\logs\Client.txt",
-                @"Program Files\Grinding Gear Games\Path of Exile 2\logs\Client.txt",
-                @"Program Files (x86)\Steam\steamapps\common\Path of Exile 2\logs\Client.txt",
-                @"SteamLibrary\steamapps\common\Path of Exile 2\logs\Client.txt",
-                @"Games\Path of Exile 2\logs\Client.txt",
-                @"Path of Exile 2\logs\Client.txt"
+                @"Daum Games\Path of Exile2",
+                @"Daum Games\Path of Exile 2",
+                @"KakaoGames\Path of Exile2",
+                @"KakaoGames\Path of Exile 2",
+                @"Program Files (x86)\Grinding Gear Games\Path of Exile 2",
+                @"Program Files\Grinding Gear Games\Path of Exile 2",
+                @"Program Files (x86)\Steam\steamapps\common\Path of Exile 2",
+                @"SteamLibrary\steamapps\common\Path of Exile 2",
+                @"Games\Path of Exile 2",
+                @"Games\Path of Exile2",
+                @"Path of Exile 2",
+                @"Path of Exile2"
             };
             try
             {
                 foreach (DriveInfo drv in DriveInfo.GetDrives())
                 {
                     if (drv.DriveType != DriveType.Fixed || !drv.IsReady) continue;
-                    foreach (string rel in relPaths)
+                    foreach (string rel in relDirs)
                     {
-                        candidates.Add(Path.Combine(drv.RootDirectory.FullName, rel));
+                        dirCandidates.Add(Path.Combine(drv.RootDirectory.FullName, rel));
                     }
                 }
             }
             catch { }
 
-            foreach (string path in candidates)
+            string bestLog = null;
+            DateTime bestTime = DateTime.MinValue;
+            foreach (string dir in dirCandidates)
             {
                 try
                 {
-                    if (File.Exists(path))
+                    string found = PickLogInDirectory(dir);
+                    if (!string.IsNullOrEmpty(found))
                     {
-                        SetLogFile(path);
-                        return true;
+                        DateTime wt = File.GetLastWriteTimeUtc(found);
+                        if (wt > bestTime)
+                        {
+                            bestTime = wt;
+                            bestLog = found;
+                        }
                     }
                 }
                 catch { }
+            }
+            if (!string.IsNullOrEmpty(bestLog))
+            {
+                SetLogFile(bestLog);
+                return true;
             }
             return false;
         }
@@ -146,7 +179,8 @@ namespace ExilePulse
                 if (!string.IsNullOrEmpty(path) && File.Exists(path))
                 {
                     FileInfo fi = new FileInfo(path);
-                    _lastOffset = Math.Max(0, fi.Length - 16384);
+                    // Read last 64KB on attach so current zone is immediately detected even after long loading logs
+                    _lastOffset = Math.Max(0, fi.Length - 65536);
                     ReadNewLines();
                 }
             }
@@ -230,17 +264,14 @@ namespace ExilePulse
                     if (_detectTickCounter % 6 == 0)
                     {
                         string liveDir = NativeMethods.TryGetRunningPoE2Directory();
-                        if (!string.IsNullOrEmpty(liveDir))
+                        string liveLog = PickLogInDirectory(liveDir);
+                        if (!string.IsNullOrEmpty(liveLog))
                         {
-                            string liveLog = Path.Combine(liveDir, "logs", "Client.txt");
-                            if (File.Exists(liveLog))
-                            {
-                                LogFilePath = liveLog;
-                                FileInfo fi = new FileInfo(liveLog);
-                                _lastOffset = Math.Max(0, fi.Length - 16384);
-                                Action<string> h = LogFileDetected;
-                                if (h != null) h(liveLog);
-                            }
+                            LogFilePath = liveLog;
+                            FileInfo fi = new FileInfo(liveLog);
+                            _lastOffset = Math.Max(0, fi.Length - 65536);
+                            Action<string> h = LogFileDetected;
+                            if (h != null) h(liveLog);
                         }
                     }
                 }
@@ -267,8 +298,22 @@ namespace ExilePulse
 
                         while ((line = sr.ReadLine()) != null)
                         {
+                            Match gm = GenAreaRx.Match(line);
+                            if (gm.Success)
+                            {
+                                _pendingAreaId = gm.Groups[1].Value.Trim();
+                                latestZone = _pendingAreaId;
+                                continue;
+                            }
+
                             string z = ParseZoneLine(line);
-                            if (!string.IsNullOrEmpty(z)) latestZone = z;
+                            if (!string.IsNullOrEmpty(z))
+                            {
+                                latestZone = !string.IsNullOrEmpty(_pendingAreaId)
+                                    ? (z + " [" + _pendingAreaId + "]")
+                                    : z;
+                                _pendingAreaId = "";
+                            }
 
                             TradeWhisperEvent w = ParseTradeWhisper(line);
                             if (w != null) newWhispers.Add(w);
@@ -291,10 +336,19 @@ namespace ExilePulse
         public static string ParseZoneLine(string line)
         {
             if (string.IsNullOrEmpty(line)) return null;
+            Match lm = LoadingZoneRx.Match(line);
+            if (lm.Success)
+            {
+                string lz = lm.Groups[1].Value.Trim();
+                if (!string.IsNullOrEmpty(lz) && !string.Equals(lz, "(null)", StringComparison.OrdinalIgnoreCase))
+                    return lz;
+            }
             Match m = EnZoneRx.Match(line);
             if (m.Success) return m.Groups[1].Value.Trim();
             Match km = KoZoneRx.Match(line);
             if (km.Success) return km.Groups[1].Value.Trim();
+            Match gm = GenAreaRx.Match(line);
+            if (gm.Success) return gm.Groups[1].Value.Trim();
             return null;
         }
 

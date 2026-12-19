@@ -702,17 +702,17 @@ namespace ExilePulse
 
             menu.Items.Add(new ToolStripSeparator());
 
-            ToolStripMenuItem pickLogItem = new ToolStripMenuItem("PoE2 Client.txt 경로 직접 지정...");
+            ToolStripMenuItem pickLogItem = new ToolStripMenuItem("PoE2 로그 파일(KakaoClient.txt / Client.txt) 지정...");
             pickLogItem.Click += delegate
             {
                 using (OpenFileDialog ofd = new OpenFileDialog())
                 {
-                    ofd.Title = "Path of Exile 2 logs\\Client.txt 선택";
-                    ofd.Filter = "Client.txt|Client.txt|Text files|*.txt|All files|*.*";
+                    ofd.Title = "Path of Exile 2 logs\\KakaoClient.txt 또는 Client.txt 선택";
+                    ofd.Filter = "PoE2 Log (KakaoClient.txt;Client.txt)|KakaoClient.txt;Client.txt|Text files|*.txt|All files|*.*";
                     if (ofd.ShowDialog() == DialogResult.OK)
                     {
                         _logWatcher.SetLogFile(ofd.FileName);
-                        _trayIcon.ShowBalloonTip(2500, "ExilePulse", "Client.txt 연동 완료: " + Path.GetFileName(ofd.FileName), ToolTipIcon.Info);
+                        _trayIcon.ShowBalloonTip(2500, "ExilePulse", "로그 파일 연동 완료: " + Path.GetFileName(ofd.FileName), ToolTipIcon.Info);
                     }
                 }
             };
@@ -762,6 +762,18 @@ namespace ExilePulse
 
         private static Icon CreateTrayIconBitmap()
         {
+            // Prefer the embedded crisp multi-resolution Win32 .ico inside ExilePulse.exe!
+            try
+            {
+                string exePath = Process.GetCurrentProcess().MainModule.FileName;
+                if (!string.IsNullOrEmpty(exePath) && File.Exists(exePath))
+                {
+                    Icon embedded = Icon.ExtractAssociatedIcon(exePath);
+                    if (embedded != null) return embedded;
+                }
+            }
+            catch { }
+
             using (Bitmap bmp = new Bitmap(32, 32))
             using (Graphics g = Graphics.FromImage(bmp))
             {
@@ -1247,6 +1259,17 @@ namespace ExilePulse
                 return 15;
             }
             emit(string.Format("[PASS] Korean PoE2 Mod Wording & Currency Stack Pricing -> 소멸의 오브 x{0} (개당 {1:0.0} Ex)", curStack.StackSize, unitEx));
+
+            // 3e. Test KakaoClient.txt PoE2 zone detection (Generating level + [LOADING SCREEN]) and 6-Act real zone coverage
+            string parsedGen = ClientLogWatcher.ParseZoneLine("2026/12/19 13:00:11 504854140 [DEBUG Client 16280] Generating level 55 area \"G5_3_1\" with seed 2246083065");
+            string parsedLoad = ClientLogWatcher.ParseZoneLine("2026/12/19 13:00:13 504855906 [INFO Client 16280] [LOADING SCREEN] (수로) Duration = 1.91508 seconds");
+            if (parsedGen != "G5_3_1" || parsedLoad != "수로" || repo.FlatActSteps.Count < 45)
+            {
+                emit(string.Format("FAIL: KakaoClient zone parse or 6-Act guide incomplete (gen={0}, load={1}, acts={2})", parsedGen, parsedLoad, repo.FlatActSteps.Count));
+                File.WriteAllText(logPath, log.ToString(), Encoding.UTF8);
+                return 16;
+            }
+            emit(string.Format("[PASS] KakaoClient.txt Zone Detection (G5_3_1 / 수로) & Complete 1~6장 Guide ({0} steps)", repo.FlatActSteps.Count));
 
             // 4. Test Waystone custom rule filtering (CI disables extra_chaos)
             HashSet<string> ciRules = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "ele_weakness", "less_recovery", "monster_crit", "burning_ground", "monster_speed" };
