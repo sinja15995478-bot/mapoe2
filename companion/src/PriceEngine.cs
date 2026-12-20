@@ -3,6 +3,7 @@ using System.Collections;
 using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
+using System.IO.Compression;
 using System.Net;
 using System.Text;
 using System.Text.RegularExpressions;
@@ -259,9 +260,56 @@ namespace ExilePulse
             return res;
         }
 
+        public static string EncodeTradeQueryId(object queryObj)
+        {
+            if (queryObj == null) return null;
+            try
+            {
+                JavaScriptSerializer js = new JavaScriptSerializer();
+                string json = js.Serialize(queryObj);
+                byte[] raw = Encoding.UTF8.GetBytes(json);
+                using (MemoryStream ms = new MemoryStream())
+                {
+                    using (GZipStream gz = new GZipStream(ms, CompressionMode.Compress, true))
+                    {
+                        gz.Write(raw, 0, raw.Length);
+                    }
+                    return Convert.ToBase64String(ms.ToArray())
+                        .Replace('+', '-')
+                        .Replace('/', '_')
+                        .TrimEnd('=');
+                }
+            }
+            catch
+            {
+                return null;
+            }
+        }
+
+        public static string BuildDirectTradeUrl(ParsedItem item, string league, bool exactBase, bool instantBuyoutOnly, bool allowLiveStatFetch)
+        {
+            bool isKr = IsKoreanItem(item);
+            string origin = GetTradeOrigin(isKr);
+            string resolvedLeague = allowLiveStatFetch ? ResolveValidLeague(league, isKr) : (string.IsNullOrEmpty(league) ? "Standard" : league);
+            string lg = Uri.EscapeDataString(resolvedLeague);
+            if (item != null && !item.IsWaystone)
+            {
+                Dictionary<string, object> payload = BuildTradeSearchPayload(item, allowLiveStatFetch, exactBase, instantBuyoutOnly);
+                if (payload != null && payload.ContainsKey("query"))
+                {
+                    string qid = EncodeTradeQueryId(payload["query"]);
+                    if (!string.IsNullOrEmpty(qid))
+                    {
+                        return origin + "/trade2/search/poe2/" + lg + "/" + Uri.EscapeDataString(qid);
+                    }
+                }
+            }
+            return origin + "/trade2/search/poe2/" + lg;
+        }
+
         public static string BuildOfficialTradeUrl(ParsedItem item, string league)
         {
-            return BuildOfficialTradeUrl(item, league, null);
+            return BuildDirectTradeUrl(item, league, false, false, false);
         }
 
         public static string BuildOfficialTradeUrl(ParsedItem item, string league, string queryId)
@@ -273,7 +321,7 @@ namespace ExilePulse
             {
                 return origin + "/trade2/search/poe2/" + lg + "/" + Uri.EscapeDataString(queryId);
             }
-            return origin + "/trade2/search/poe2/" + lg;
+            return BuildDirectTradeUrl(item, league, false, false, false);
         }
 
         private static readonly Regex RollRangeStripRx = new Regex(@"\(\s*-?[0-9]+(?:\.[0-9]+)?\s*[-–~]\s*-?[0-9]+(?:\.[0-9]+)?\s*\)", RegexOptions.Compiled);

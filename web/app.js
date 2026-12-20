@@ -107,13 +107,23 @@
         evaluateWaystoneTab();
       }
 
-      const hashItem = readItemFromHash();
-      if (hashItem) {
-        document.getElementById('itemInput').value = hashItem;
-        analyzeText(hashItem);
-      } else if (samples.length) {
-        document.getElementById('itemInput').value = samples[0].text;
-        analyzeText(samples[0].text);
+      const hashMode = window.location.hash || '';
+      if (hashMode.startsWith('#from=overlay')) {
+        const loaded = await loadFromOverlayBridge(true);
+        if (!loaded && samples.length) {
+          document.getElementById('itemInput').value = samples[0].text;
+          analyzeText(samples[0].text);
+        }
+      } else {
+        const hashItem = readItemFromHash();
+        if (hashItem) {
+          document.getElementById('itemInput').value = hashItem;
+          analyzeText(hashItem);
+          runLiveTradeLookup();
+        } else if (samples.length) {
+          document.getElementById('itemInput').value = samples[0].text;
+          analyzeText(samples[0].text);
+        }
       }
     } catch (err) {
       console.error('Data load error:', err);
@@ -164,12 +174,56 @@
     return '';
   }
 
-  window.addEventListener('hashchange', () => {
+  async function loadFromOverlayBridge(autoSearch) {
+    try {
+      const snap = await fetchJson(BRIDGE_BASE + '/api/overlay/current');
+      if (snap && snap.rawText) {
+        switchTab('price');
+        document.getElementById('itemInput').value = snap.rawText;
+        analyzeText(snap.rawText);
+
+        // Restore exact user checkboxes & slider values from ExilePulse.exe overlay!
+        if (state.currentItem && Array.isArray(snap.mods)) {
+          snap.mods.forEach((ms) => {
+            const idx = Number(ms.index);
+            if (idx >= 0 && idx < state.currentItem.mods.length) {
+              state.currentItem.mods[idx].enabled = Boolean(ms.enabled);
+              if (ms.minValue !== undefined && ms.minValue !== null) {
+                state.currentItem.mods[idx].minValue = Number(ms.minValue);
+              }
+            }
+          });
+          state.overlayExactBase = Boolean(snap.exactBase);
+          state.overlaySecurableOnly = Boolean(snap.securableOnly);
+          renderItemWorkspace();
+        }
+
+        if (snap.tradeUrl) {
+          document.getElementById('btnOpenTradeSite').href = snap.tradeUrl;
+        }
+        if (snap.liveResult && snap.liveResult.ok && snap.liveResult.listings && snap.liveResult.listings.length) {
+          applyLiveTradeResultToDom(snap.liveResult);
+        } else if (autoSearch) {
+          runLiveTradeLookup();
+        }
+        return true;
+      }
+    } catch (_) {}
+    return false;
+  }
+
+  window.addEventListener('hashchange', async () => {
+    const h = window.location.hash || '';
+    if (h.startsWith('#from=overlay')) {
+      await loadFromOverlayBridge(true);
+      return;
+    }
     const hItem = readItemFromHash();
     if (hItem) {
       switchTab('price');
       document.getElementById('itemInput').value = hItem;
       analyzeText(hItem);
+      runLiveTradeLookup();
     }
   });
 
@@ -228,11 +282,14 @@
     });
 
     document.getElementById('btnPullClipboard').addEventListener('click', async () => {
+      const ok = await loadFromOverlayBridge(true);
+      if (ok) return;
       try {
         const data = await fetchJson(BRIDGE_BASE + '/api/clipboard');
         if (data && data.text) {
           document.getElementById('itemInput').value = data.text;
           analyzeText(data.text);
+          runLiveTradeLookup();
         } else {
           alert('오버레이에 저장된 최근 스캔 아이템이 없습니다. 인게임에서 Ctrl+D를 눌러보세요.');
         }
@@ -442,7 +499,15 @@
     document.getElementById('confidenceValue').textContent = evalRes.confidence + '%';
 
     const league = (state.manifest && state.manifest.league) || 'Standard';
-    document.getElementById('btnOpenTradeSite').href = window.ExilePricing.buildOfficialTradeUrl(item, league);
+    const tradeBtn = document.getElementById('btnOpenTradeSite');
+    tradeBtn.href = window.ExilePricing.buildOfficialTradeUrl(item, league);
+    if (window.ExilePricing.buildDirectTradeUrlAsync) {
+      window.ExilePricing.buildDirectTradeUrlAsync(item, league).then((directUrl) => {
+        if (state.currentItem === item && directUrl) {
+          tradeBtn.href = directUrl;
+        }
+      }).catch(() => {});
+    }
 
     renderSensitivityChart(evalRes);
     renderListings(evalRes.listings);
@@ -510,45 +575,63 @@
     `).join('');
   }
 
+  function applyLiveTradeResultToDom(data) {
+    const notice = document.getElementById('liveTradeNotice');
+    if (notice) notice.classList.remove('hidden');
+    if (data.tradeUrl) {
+      document.getElementById('btnOpenTradeSite').href = data.tradeUrl;
+    }
+    if (data.ok && data.listings && data.listings.length) {
+      const originLbl = data.originLabel || '한국 공식 거래소';
+      const badge = document.getElementById('pricingModeBadge');
+      if (badge) badge.textContent = originLbl + ' 실시간';
+      if (data.primaryText) {
+        const pMain = document.getElementById('priceMain');
+        const pSec = document.getElementById('priceSecondary');
+        const pRng = document.getElementById('priceRangeText');
+        if (pMain) pMain.textContent = data.primaryText;
+        if (pSec) pSec.textContent = data.secondaryText || '';
+        if (pRng) pRng.textContent = data.rangeText || '';
+      }
+      if (notice) {
+        notice.textContent = `${originLbl}에서 총 ${Number(data.total || 0).toLocaleString()}건 중 상위 ${data.listings.length}건을 불러왔습니다.`;
+      }
+      renderListings(data.listings);
+    } else if (notice) {
+      notice.textContent = data.message || '공식 거래소 응답이 제한되었거나 일치 매물이 없어 로컬 참고가 결과를 유지합니다.';
+    }
+  }
+
   async function runLiveTradeLookup() {
     if (!state.currentItem) return;
     const notice = document.getElementById('liveTradeNotice');
     notice.classList.remove('hidden');
-    notice.textContent = '로컬 브릿지를 통해 공식 PoE2 Trade API에 조회 중...';
+    notice.textContent = '로컬 브릿지를 통해 한국 공식 PoE2 Trade API에 조회 중...';
 
     try {
       const payload = window.ExilePricing.buildTradeSearchPayload(state.currentItem);
       const isKr = /[\uAC00-\uD7A3]/.test((state.currentItem.rawText || '') + (state.currentItem.name || ''));
+      const modOverrides = (state.currentItem.mods || []).map((m, idx) => ({
+        index: idx,
+        enabled: Boolean(m.enabled),
+        minValue: Number(m.minValue) || 0
+      }));
       const reqBody = {
         league: (state.manifest && state.manifest.league) || 'Standard',
         isKorean: isKr,
+        rawText: state.currentItem.rawText || '',
+        modOverrides,
+        exactBase: Boolean(state.overlayExactBase),
+        securableOnly: Boolean(state.overlaySecurableOnly),
         payload
       };
-      if (!payload.query.stats[0].filters.length && state.currentItem.rawText) {
-        reqBody.rawText = state.currentItem.rawText;
-      }
       const res = await fetch(BRIDGE_BASE + '/api/trade/search', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(reqBody)
       });
       const data = await res.json();
-      if (data.tradeUrl) {
-        document.getElementById('btnOpenTradeSite').href = data.tradeUrl;
-      }
-      if (data.ok && data.listings && data.listings.length) {
-        const originLbl = data.originLabel || '한국 공식 거래소';
-        document.getElementById('pricingModeBadge').textContent = originLbl + ' 실시간';
-        if (data.primaryText) {
-          document.getElementById('priceHeroMain').textContent = data.primaryText;
-          document.getElementById('priceHeroSub').textContent = data.secondaryText || '';
-          document.getElementById('priceRangeText').textContent = data.rangeText || '';
-        }
-        notice.textContent = `${originLbl}에서 총 ${Number(data.total || 0).toLocaleString()}건 중 상위 ${data.listings.length}건을 불러왔습니다.`;
-        renderListings(data.listings);
-      } else {
-        notice.textContent = data.message || '공식 거래소 응답이 제한되었거나 일치 매물이 없어 로컬 참고가 결과를 유지합니다.';
-      }
+      applyLiveTradeResultToDom(data);
     } catch (_) {
       notice.textContent = '로컬 ExilePulse.exe 실행 시 CORS 없이 한국 공식 거래소(poe.kakaogames.com) 실시간 조회가 활성화됩니다.';
     }

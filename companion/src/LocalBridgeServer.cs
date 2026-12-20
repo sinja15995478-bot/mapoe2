@@ -302,6 +302,23 @@ namespace ExilePulse
                     return;
                 }
 
+                if (path == "/api/overlay/current")
+                {
+                    Dictionary<string, object> snap = OverlayWindow.GetCurrentOverlaySnapshot();
+                    if (snap != null)
+                    {
+                        WriteJson(resp, snap);
+                    }
+                    else
+                    {
+                        Dictionary<string, object> empty = new Dictionary<string, object>();
+                        empty["ok"] = false;
+                        empty["rawText"] = _getLastClipboard != null ? _getLastClipboard() : "";
+                        WriteJson(resp, empty);
+                    }
+                    return;
+                }
+
                 if (path == "/api/whispers")
                 {
                     Dictionary<string, object> data = new Dictionary<string, object>();
@@ -464,8 +481,26 @@ namespace ExilePulse
                     if (reqObj != null && reqObj.ContainsKey("rawText") && !string.IsNullOrWhiteSpace(Convert.ToString(reqObj["rawText"])))
                     {
                         ParsedItem parsed = ItemParser.Parse(Convert.ToString(reqObj["rawText"]), _repo.ModWeights, _repo.Waystones, _repo.GetEnabledWaystoneRuleSet());
+                        if (parsed != null && reqObj.ContainsKey("modOverrides") && reqObj["modOverrides"] is System.Collections.IEnumerable && !(reqObj["modOverrides"] is string))
+                        {
+                            foreach (object moObj in (System.Collections.IEnumerable)reqObj["modOverrides"])
+                            {
+                                Dictionary<string, object> mo = moObj as Dictionary<string, object>;
+                                if (mo == null || !mo.ContainsKey("index")) continue;
+                                int idx = Convert.ToInt32(mo["index"]);
+                                if (idx >= 0 && idx < parsed.Mods.Count)
+                                {
+                                    if (mo.ContainsKey("enabled") && mo["enabled"] != null)
+                                        parsed.Mods[idx].Enabled = Convert.ToBoolean(mo["enabled"]);
+                                    if (mo.ContainsKey("minValue") && mo["minValue"] != null)
+                                        parsed.Mods[idx].MinValue = Convert.ToDouble(mo["minValue"], System.Globalization.CultureInfo.InvariantCulture);
+                                }
+                            }
+                        }
+                        bool exactB = reqObj.ContainsKey("exactBase") && reqObj["exactBase"] != null && Convert.ToBoolean(reqObj["exactBase"]);
+                        bool secOnly = reqObj.ContainsKey("securableOnly") && reqObj["securableOnly"] != null && Convert.ToBoolean(reqObj["securableOnly"]);
                         preferKr = PriceEngine.IsKoreanItem(parsed);
-                        payload = PriceEngine.BuildTradeSearchPayload(parsed, true, false, false);
+                        payload = PriceEngine.BuildTradeSearchPayload(parsed, true, exactB, secOnly);
                     }
                     else
                     {

@@ -12,6 +12,17 @@ namespace ExilePulse
 {
     public class OverlayWindow : Window
     {
+        private static readonly object _snapshotLock = new object();
+        private static Dictionary<string, object> _sharedSnapshot;
+
+        public static Dictionary<string, object> GetCurrentOverlaySnapshot()
+        {
+            lock (_snapshotLock)
+            {
+                return _sharedSnapshot;
+            }
+        }
+
         private readonly DataRepository _repo;
         private readonly Func<string> _getWebBaseUrl;
         private ParsedItem _currentItem;
@@ -21,6 +32,7 @@ namespace ExilePulse
         private DateTime _shownAtUtc = DateTime.MinValue;
         private int _liveLookupGen;
         private string _lastLiveTradeUrl = "";
+        private Dictionary<string, object> _lastLiveResult;
         private System.Windows.Threading.DispatcherTimer _debounceTimer;
         private CheckBox _exactBaseCheck;
         private CheckBox _securableCheck;
@@ -429,13 +441,18 @@ namespace ExilePulse
             btnTrade.Click += delegate
             {
                 if (_currentItem == null) return;
-                if (!string.IsNullOrEmpty(_lastLiveTradeUrl))
-                {
-                    OpenUrl(_lastLiveTradeUrl);
-                    return;
-                }
+                ParsedItem itemSnap = _currentItem;
                 string lg = _repo.Manifest != null ? _repo.Manifest.league : "Standard";
-                OpenUrl(PriceEngine.BuildOfficialTradeUrl(_currentItem, lg));
+                bool exactB = _exactBaseCheck != null && _exactBaseCheck.IsChecked == true;
+                bool secOnly = _securableCheck != null && _securableCheck.IsChecked == true;
+                _footerStatusText.Text = "현재 체크된 옵션 조건으로 한국 거래소 여는 중...";
+                _footerStatusText.Foreground = BrushFromHex("#67D3F5");
+
+                System.Threading.ThreadPool.QueueUserWorkItem(delegate
+                {
+                    string directUrl = PriceEngine.BuildDirectTradeUrl(itemSnap, lg, exactB, secOnly, true);
+                    OpenUrl(directUrl);
+                });
             };
             Grid.SetColumn(btnTrade, 2);
             footerGrid.Children.Add(btnTrade);
@@ -454,11 +471,13 @@ namespace ExilePulse
             };
             btnWeb.Click += delegate
             {
+                CaptureOverlaySnapshot();
                 string baseUrl = _getWebBaseUrl != null ? _getWebBaseUrl() : "http://127.0.0.1:48290";
                 string target = baseUrl;
                 if (_currentItem != null && !string.IsNullOrEmpty(_currentItem.RawText))
                 {
-                    target = baseUrl + "/#item=" + Uri.EscapeDataString(_currentItem.RawText);
+                    // Pass short #from=overlay pointer so Windows ShellExecute never truncates long Korean item URLs!
+                    target = baseUrl.TrimEnd('/') + "/#from=overlay&t=" + DateTime.UtcNow.Ticks;
                 }
                 OpenUrl(target);
             };
@@ -517,8 +536,10 @@ namespace ExilePulse
         {
             _currentItem = item;
             _lastLiveTradeUrl = "";
+            _lastLiveResult = null;
             _shownAtUtc = DateTime.UtcNow;
             RenderItemFull();
+            CaptureOverlaySnapshot();
 
             if (!IsVisible) Show();
             UpdateLayout();
@@ -581,8 +602,50 @@ namespace ExilePulse
             }
         }
 
+        private void CaptureOverlaySnapshot()
+        {
+            if (_currentItem == null) return;
+            string lg = _repo.Manifest != null ? _repo.Manifest.league : "Standard";
+            bool exactB = _exactBaseCheck != null && _exactBaseCheck.IsChecked == true;
+            bool secOnly = _securableCheck != null && _securableCheck.IsChecked == true;
+
+            List<Dictionary<string, object>> modStates = new List<Dictionary<string, object>>();
+            for (int i = 0; i < _currentItem.Mods.Count; i++)
+            {
+                ParsedMod m = _currentItem.Mods[i];
+                Dictionary<string, object> ms = new Dictionary<string, object>();
+                ms["index"] = i;
+                ms["text"] = m.Text;
+                ms["enabled"] = m.Enabled;
+                ms["minValue"] = m.MinValue;
+                modStates.Add(ms);
+            }
+
+            string url = !string.IsNullOrEmpty(_lastLiveTradeUrl)
+                ? _lastLiveTradeUrl
+                : PriceEngine.BuildDirectTradeUrl(_currentItem, lg, exactB, secOnly, false);
+
+            Dictionary<string, object> snap = new Dictionary<string, object>();
+            snap["ok"] = true;
+            snap["rawText"] = _currentItem.RawText ?? "";
+            snap["exactBase"] = exactB;
+            snap["securableOnly"] = secOnly;
+            snap["tradeUrl"] = url;
+            snap["mods"] = modStates;
+            snap["liveResult"] = _lastLiveResult;
+            snap["updatedAtUtc"] = DateTime.UtcNow.ToString("o");
+
+            lock (_snapshotLock)
+            {
+                _sharedSnapshot = snap;
+            }
+        }
+
         private void ScheduleLiveLookup(int delayMs)
         {
+            _lastLiveTradeUrl = "";
+            _lastLiveResult = null;
+            CaptureOverlaySnapshot();
             if (_debounceTimer == null) return;
             _debounceTimer.Stop();
             _debounceTimer.Interval = TimeSpan.FromMilliseconds(Math.Max(80, delayMs));
@@ -618,6 +681,8 @@ namespace ExilePulse
                     {
                         _lastLiveTradeUrl = Convert.ToString(res["tradeUrl"]);
                     }
+                    _lastLiveResult = res;
+                    CaptureOverlaySnapshot();
 
                     bool ok = res != null && res.ContainsKey("ok") && Convert.ToBoolean(res["ok"]);
                     if (ok && res.ContainsKey("listings"))

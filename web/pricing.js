@@ -304,6 +304,20 @@ window.ExilePricing = (function () {
     };
   }
 
+  async function encodeTradeQueryIdAsync(queryObj) {
+    if (!queryObj || typeof CompressionStream === 'undefined') return '';
+    try {
+      const json = JSON.stringify(queryObj);
+      const stream = new Blob([json]).stream().pipeThrough(new CompressionStream('gzip'));
+      const buf = new Uint8Array(await new Response(stream).arrayBuffer());
+      let bin = '';
+      for (let i = 0; i < buf.length; i++) bin += String.fromCharCode(buf[i]);
+      return btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+    } catch (_) {
+      return '';
+    }
+  }
+
   function buildOfficialTradeUrl(item, league, queryId) {
     const isKr = isKoreanText(item.rawText || item.name || item.baseType || item.itemClass);
     const origin = isKr ? 'https://poe.kakaogames.com' : 'https://www.pathofexile.com';
@@ -314,10 +328,17 @@ window.ExilePricing = (function () {
     return `${origin}/trade2/search/poe2/${lg}`;
   }
 
+  async function buildDirectTradeUrlAsync(item, league) {
+    const payload = buildTradeSearchPayload(item);
+    const qid = await encodeTradeQueryIdAsync(payload.query);
+    return buildOfficialTradeUrl(item, league, qid || null);
+  }
+
   return {
     evaluateItem,
     formatCurrency,
     buildTradeSearchPayload,
-    buildOfficialTradeUrl
+    buildOfficialTradeUrl,
+    buildDirectTradeUrlAsync
   };
 })();

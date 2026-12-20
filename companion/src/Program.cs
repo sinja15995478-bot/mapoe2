@@ -342,10 +342,11 @@ namespace ExilePulse
 
                 _toolbar.Show();
 
-                // Background GitHub Releases auto-update + 6h market data hot-update check (silent when already up-to-date)
+                // Background prewarm of Korean Trade2 stats/items + GitHub Releases auto-update + 6h market data sync
                 ThreadPool.QueueUserWorkItem(delegate
                 {
-                    Thread.Sleep(5000);
+                    try { PriceEngine.GetTradeStatMap(true, true); } catch { }
+                    Thread.Sleep(4000);
                     CheckAppUpdateAsync(true);
                     Thread.Sleep(3000);
                     try
@@ -1204,20 +1205,21 @@ namespace ExilePulse
             }
             emit("[PASS] SessionTrackerState auto map-counting (Map -> Hideout = +1, Town -> Hideout = 0)");
 
-            // 3. Test real Trade2 API stat filter payload & Korean poe.kakaogames.com routing
+            // 3. Test real Trade2 API stat filter payload & GZip direct Korean poe.kakaogames.com URL
             ParsedItem ring = ItemParser.Parse(repo.Samples[0].text, repo.ModWeights, repo.Waystones, null);
             Dictionary<string, object> payload = PriceEngine.BuildTradeSearchPayload(ring, false);
             System.Web.Script.Serialization.JavaScriptSerializer js = new System.Web.Script.Serialization.JavaScriptSerializer();
             string payloadJson = js.Serialize(payload);
-            string krUrl = PriceEngine.BuildOfficialTradeUrl(ring, repo.Manifest.league, "sampleId");
+            string krDirectUrl = PriceEngine.BuildDirectTradeUrl(ring, repo.Manifest.league, false, false, false);
             if (!payloadJson.Contains("explicit.stat_3299347043") || !payloadJson.Contains("accessory.ring") ||
-                !payloadJson.Contains("type_filters") || !krUrl.StartsWith("https://poe.kakaogames.com/trade2/search/poe2/"))
+                !payloadJson.Contains("type_filters") || !krDirectUrl.StartsWith("https://poe.kakaogames.com/trade2/search/poe2/") ||
+                !krDirectUrl.Contains("/H4sI"))
             {
-                emit("FAIL: Trade2 payload or Korean domain routing invalid: " + payloadJson + " | URL=" + krUrl);
+                emit("FAIL: Trade2 payload or direct GZip URL invalid: " + payloadJson + " | URL=" + krDirectUrl);
                 File.WriteAllText(logPath, log.ToString(), Encoding.UTF8);
                 return 2;
             }
-            emit("[PASS] Korean Trade2 Payload & poe.kakaogames.com URL -> category=accessory.ring, type_filters.ilvl, Life>=118");
+            emit("[PASS] Korean Trade2 Direct GZip Filter URL -> poe.kakaogames.com/.../H4sI... (filters always preserved)");
 
             // 3b. Test PoE2 Advanced Mod Description parsing ({ 접두어 ... (등급: 1) } + 9(9-12)% roll brackets + Jewel helper text)
             string advJewel = "아이템 종류: 주얼\n아이템 희귀도: 희귀\n영충 신념\n사파이어\n--------\n아이템 레벨: 41\n--------\n{ 타락 향상 — 원소, 화염, 저항 }\n화염 저항 +8(5-10)%\n--------\n{ 접두어 속성 부여 \"치명상의\" (등급: 1) — 피해, 공격 }\n단검 사용 시 피해 9(9-12)% 증가\n{ 접두어 속성 부여 \"무감각\" (등급: 1) — 피해, 원소, 냉기 }\n피해가 냉기 저항 6(6-9)% 관통\n{ 접미어 속성 부여 \"- 성공\" (등급: 1) — 생명력 }\n처치 시 생명력의 2(1-2)% 회복\n--------\n패시브 스킬 트리에서 포인트를 할당한 주얼 슬롯에 장착하십시오. 우클릭하면 슬롯에서 제거됩니다.\n--------\n타락";
