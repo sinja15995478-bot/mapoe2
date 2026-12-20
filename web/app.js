@@ -17,6 +17,7 @@
     completedSteps: new Set(JSON.parse(localStorage.getItem('exilepulse_act_done') || '[]')),
     bridgeOnline: false,
     bridgeInfo: null,
+    activeLeague: '',
     currentZone: '',
     chatChannel: 'general',
     chatClientId: localStorage.getItem('exilepulse_chat_cid') || ('u_' + Math.random().toString(36).slice(2, 8)),
@@ -178,6 +179,7 @@
     try {
       const snap = await fetchJson(BRIDGE_BASE + '/api/overlay/current');
       if (snap && snap.rawText) {
+        if (snap.league) state.activeLeague = snap.league;
         switchTab('price');
         document.getElementById('itemInput').value = snap.rawText;
         analyzeText(snap.rawText);
@@ -498,7 +500,7 @@
       `예상 거래 범위: ${evalRes.formattedLow.primary} ~ ${evalRes.formattedHigh.primary}`;
     document.getElementById('confidenceValue').textContent = evalRes.confidence + '%';
 
-    const league = (state.manifest && state.manifest.league) || 'Standard';
+    const league = state.activeLeague || (state.manifest && state.manifest.league) || 'Standard';
     const tradeBtn = document.getElementById('btnOpenTradeSite');
     tradeBtn.href = window.ExilePricing.buildOfficialTradeUrl(item, league);
     if (window.ExilePricing.buildDirectTradeUrlAsync) {
@@ -617,7 +619,7 @@
         minValue: Number(m.minValue) || 0
       }));
       const reqBody = {
-        league: (state.manifest && state.manifest.league) || 'Standard',
+        league: state.activeLeague || (state.manifest && state.manifest.league) || 'Standard',
         isKorean: isKr,
         rawText: state.currentItem.rawText || '',
         modOverrides,
@@ -1830,6 +1832,7 @@
       const info = await fetchJson(BRIDGE_BASE + '/api/status');
       state.bridgeOnline = true;
       state.bridgeInfo = info;
+      if (info.league) state.activeLeague = info.league;
       badge.classList.remove('offline');
       badge.classList.add('online');
       text.textContent = `오버레이 연결됨 (${info.memoryMb} MB)`;

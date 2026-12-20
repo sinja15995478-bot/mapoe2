@@ -36,6 +36,7 @@ namespace ExilePulse
         private System.Windows.Threading.DispatcherTimer _debounceTimer;
         private CheckBox _exactBaseCheck;
         private CheckBox _securableCheck;
+        private Button _leagueButton;
         private TextBlock _priceModeLabel;
 
         private Border _rootBorder;
@@ -365,6 +366,12 @@ namespace ExilePulse
             _securableCheck.Unchecked += delegate { ScheduleLiveLookup(250); };
             _presetPanel.Children.Add(_securableCheck);
 
+            _leagueButton = MakeMiniButton("🏆 " + PriceEngine.GetLeagueDisplayLabel(_repo.GetActiveLeague()) + " ↻", "#262116", "#F3CF82");
+            _leagueButton.Margin = new Thickness(6, 0, 0, 3);
+            _leagueButton.ToolTip = "현재 검색 리그 (클릭 시 정복자들 / HC / 스탠다드 / 하드코어 순환 전환)";
+            _leagueButton.Click += delegate { CycleActiveLeague(); };
+            _presetPanel.Children.Add(_leagueButton);
+
             mainStack.Children.Add(_presetPanel);
 
             // Scrollable Mods List
@@ -442,7 +449,7 @@ namespace ExilePulse
             {
                 if (_currentItem == null) return;
                 ParsedItem itemSnap = _currentItem;
-                string lg = _repo.Manifest != null ? _repo.Manifest.league : "Standard";
+                string lg = _repo.GetActiveLeague();
                 bool exactB = _exactBaseCheck != null && _exactBaseCheck.IsChecked == true;
                 bool secOnly = _securableCheck != null && _securableCheck.IsChecked == true;
                 _footerStatusText.Text = "현재 체크된 옵션 조건으로 한국 거래소 여는 중...";
@@ -602,10 +609,44 @@ namespace ExilePulse
             }
         }
 
+        public void RefreshLeagueButtonLabel()
+        {
+            if (_leagueButton != null)
+            {
+                _leagueButton.Content = "🏆 " + PriceEngine.GetLeagueDisplayLabel(_repo.GetActiveLeague()) + " ↻";
+            }
+        }
+
+        private void CycleActiveLeague()
+        {
+            List<KeyValuePair<string, string>> leagues = PriceEngine.GetAvailableLeagues(true);
+            if (leagues == null || leagues.Count == 0) return;
+            string cur = _repo.GetActiveLeague();
+            int idx = 0;
+            for (int i = 0; i < leagues.Count; i++)
+            {
+                if (string.Equals(leagues[i].Key, cur, StringComparison.OrdinalIgnoreCase))
+                {
+                    idx = (i + 1) % leagues.Count;
+                    break;
+                }
+            }
+            string nextId = leagues[idx].Key;
+            if (_repo.Prefs != null)
+            {
+                _repo.Prefs.selectedLeague = nextId;
+                _repo.SavePrefs(_repo.Prefs);
+            }
+            RefreshLeagueButtonLabel();
+            _footerStatusText.Text = "리그 전환됨 → " + leagues[idx].Value + " (" + nextId + ") · 재조회 중...";
+            _footerStatusText.Foreground = BrushFromHex("#F3CF82");
+            ScheduleLiveLookup(120);
+        }
+
         private void CaptureOverlaySnapshot()
         {
             if (_currentItem == null) return;
-            string lg = _repo.Manifest != null ? _repo.Manifest.league : "Standard";
+            string lg = _repo.GetActiveLeague();
             bool exactB = _exactBaseCheck != null && _exactBaseCheck.IsChecked == true;
             bool secOnly = _securableCheck != null && _securableCheck.IsChecked == true;
 
@@ -627,6 +668,7 @@ namespace ExilePulse
 
             Dictionary<string, object> snap = new Dictionary<string, object>();
             snap["ok"] = true;
+            snap["league"] = lg;
             snap["rawText"] = _currentItem.RawText ?? "";
             snap["exactBase"] = exactB;
             snap["securableOnly"] = secOnly;
@@ -660,12 +702,14 @@ namespace ExilePulse
             bool exactBase = _exactBaseCheck != null && _exactBaseCheck.IsChecked == true;
             bool securableOnly = _securableCheck != null && _securableCheck.IsChecked == true;
             bool isKr = PriceEngine.IsKoreanItem(snapshot);
-            string league = _repo.Manifest != null ? _repo.Manifest.league : "Standard";
+            string league = _repo.GetActiveLeague();
+            string leagueKo = PriceEngine.GetLeagueDisplayLabel(league);
             CurrenciesData curData = _repo.Currencies;
 
-            _priceModeLabel.Text = isKr ? "한국 거래소 조회 중..." : "공식 거래소 조회 중...";
+            RefreshLeagueButtonLabel();
+            _priceModeLabel.Text = isKr ? (leagueKo + " 조회 중...") : "공식 거래소 조회 중...";
             _priceModeLabel.Foreground = BrushFromHex("#67D3F5");
-            _footerStatusText.Text = isKr ? "poe.kakaogames.com 실시간 매물 조회 중..." : "pathofexile.com 실시간 매물 조회 중...";
+            _footerStatusText.Text = string.Format("poe.kakaogames.com [{0}] 실시간 매물 조회 중...", leagueKo);
             _footerStatusText.Foreground = BrushFromHex("#67D3F5");
 
             System.Threading.ThreadPool.QueueUserWorkItem(delegate
@@ -873,7 +917,16 @@ namespace ExilePulse
             _listingsHeaderText.Visibility = Visibility.Visible;
             _listingsBorder.Visibility = Visibility.Visible;
 
-            if (!string.IsNullOrEmpty(_currentItem.CraftingHint))
+            if (_currentItem.Rarity == "Unique")
+            {
+                _statusBanner.Visibility = Visibility.Visible;
+                _statusBanner.Background = BrushFromHex("#241B14");
+                _statusBanner.BorderBrush = BrushFromHex("#AA884422");
+                _statusBannerTitle.Foreground = BrushFromHex("#F3A96B");
+                _statusBannerTitle.Text = "고유 아이템 기본 시세 모드 (옵션 체크 시 상옵/만옵 시세 조회)";
+                _statusBannerDesc.Text = "기본값은 전체 고유 매물 기준입니다. 만옵/상옵 시세를 보려면 아래 원하는 옵션을 체크하세요!";
+            }
+            else if (!string.IsNullOrEmpty(_currentItem.CraftingHint))
             {
                 _statusBanner.Visibility = Visibility.Visible;
                 _statusBanner.Background = BrushFromHex("#182233");

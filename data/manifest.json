@@ -1,7 +1,7 @@
 {
   "appName": "ExilePulse",
   "game": "Path of Exile 2",
-  "dataVersion": "1.2.1-20261220",
+  "dataVersion": "1.2.2-20261220",
   "league": "Conquerors of Wraeclast",
   "tradeRealm": "poe2",
   "oauthClientId": "",
@@ -16,11 +16,11 @@
     "https://sinja15995478-bot.github.io"
   ],
   "chatNotice": "자유 수다 공간입니다. 여기서 버스·대리·거래 구인 시 발생하는 사기 피해에 대해 일절 보장하지 않습니다.",
-  "updatedAt": "2026-12-20T12:12:00+09:00",
+  "updatedAt": "2026-12-20T14:30:00+09:00",
   "patchNotes": [
-    "v1.2.1: [한국 거래소 ↗] 클릭 시 현재 체크한 옵션·수치를 GZip 직결 URL(H4sI...)로 0ms 인코딩해 조건 초기화 원천 방지",
-    "v1.2.1: [웹 상세 분석 ↗] 클릭 시 URL 길이 제한 없이 로컬 브릿지(/api/overlay/current)로 아이템·체크박스·슬라이더·실시간 매물 100% 그대로 인계",
-    "v1.2.0: 오리지널 EP 아이콘 · KakaoClient.txt 실시간 위치 감지 · 하드웨어 스캔코드 명령어 입력 · PoE2 1~6장 56구역 전체 가이드"
+    "v1.2.2: 공식 거래소 기본 화폐 정렬('엑잘티드 오브 상당 아이템') 적용 — 카오스·소멸 오브 매물 누락 해결",
+    "v1.2.2: 고유(유니크) 아이템 기본 조회 시 만옵 과대평가 해결(기본 전체 매물 조회, 옵션 체크 시 상옵/만옵 조회)",
+    "v1.2.2: 시세 오버레이 상단 및 트레이에 현재 검색 리그 표시·1클릭 리그 전환 버튼(정복자들 / HC / 스탠다드 / 하드코어) 추가"
   ],
   "files": {
     "currencies": "currencies.json",

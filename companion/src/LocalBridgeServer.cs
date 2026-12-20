@@ -284,7 +284,7 @@ namespace ExilePulse
                     status["memoryMb"] = memMb;
                     status["workingSetMb"] = wsMb;
                     status["dataVersion"] = _repo.Manifest != null ? _repo.Manifest.dataVersion : "0.0.0";
-                    status["league"] = _repo.Manifest != null ? _repo.Manifest.league : "Standard";
+                    status["league"] = _repo.GetActiveLeague();
                     status["clientTxtPath"] = _logWatcher != null ? _logWatcher.LogFilePath : "";
                     status["currentZone"] = _logWatcher != null ? _logWatcher.CurrentZone : "";
                     status["activeWhispers"] = _logWatcher != null ? _logWatcher.GetActiveWhisperCount() : 0;
@@ -472,7 +472,9 @@ namespace ExilePulse
                     string body = ReadBody(req);
                     JavaScriptSerializer js = new JavaScriptSerializer();
                     Dictionary<string, object> reqObj = js.Deserialize<Dictionary<string, object>>(body);
-                    string league = reqObj != null && reqObj.ContainsKey("league") ? Convert.ToString(reqObj["league"]) : (_repo.Manifest != null ? _repo.Manifest.league : "Standard");
+                    string league = reqObj != null && reqObj.ContainsKey("league") && !string.IsNullOrWhiteSpace(Convert.ToString(reqObj["league"]))
+                        ? Convert.ToString(reqObj["league"])
+                        : _repo.GetActiveLeague();
                     bool preferKr = true;
                     if (reqObj != null && reqObj.ContainsKey("isKorean") && reqObj["isKorean"] != null)
                         preferKr = Convert.ToBoolean(reqObj["isKorean"]);

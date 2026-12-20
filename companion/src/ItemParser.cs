@@ -322,7 +322,9 @@ namespace ExilePulse
                     pm.SliderMin = sliderMin;
                     pm.SliderMax = sliderMax;
                     pm.HasNumericValue = val > 0;
-                    pm.Enabled = (item.Rarity == "Unique") ? (val > 0) : (!isImplicit && matchedRule.autoSelect);
+                    // On Unique items, leave roll mods unchecked by default so baseline Unique price (e.g. 1 Ex) shows first;
+                    // user can check specific rolls to inspect max-roll premiums!
+                    pm.Enabled = (item.Rarity == "Unique") ? false : (!isImplicit && matchedRule.autoSelect);
 
                     if (item.IsWaystone)
                     {
@@ -385,8 +387,8 @@ namespace ExilePulse
             {
                 if (m.Enabled) enabledCount++;
             }
-            // For Jewels or items with build-specific mods outside mod_weights.json, auto-enable up to 3 explicit mods!
-            if (!item.IsWaystone && enabledCount < 2)
+            // For non-Unique items with build-specific mods outside mod_weights.json (like Jewels), auto-enable up to 3 explicit mods!
+            if (!item.IsWaystone && item.Rarity != "Unique" && enabledCount < 2)
             {
                 foreach (ParsedMod m in item.Mods)
                 {
@@ -398,7 +400,7 @@ namespace ExilePulse
                     }
                 }
             }
-            if (enabledCount == 0 && item.Mods.Count > 0)
+            if (item.Rarity != "Unique" && enabledCount == 0 && item.Mods.Count > 0)
                 item.Mods[0].Enabled = true;
 
             return item;

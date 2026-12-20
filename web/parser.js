@@ -308,7 +308,7 @@ window.ExileParser = (function () {
           sliderMin: minSlider,
           sliderMax: maxSlider,
           hasNumericValue: value > 0,
-          enabled: item.rarity === 'Unique' ? value > 0 : (!isImplicit && Boolean(rule.autoSelect))
+          enabled: item.rarity === 'Unique' ? false : (!isImplicit && Boolean(rule.autoSelect))
         });
       }
     }
@@ -348,7 +348,7 @@ window.ExileParser = (function () {
     }
 
     let enabledCnt = item.mods.filter((m) => m.enabled).length;
-    if (!item.isWaystone && enabledCnt < 2) {
+    if (!item.isWaystone && item.rarity !== 'Unique' && enabledCnt < 2) {
       for (const m of item.mods) {
         if (enabledCnt >= 3) break;
         if (!m.enabled && !m.isImplicit && m.hasNumericValue) {
@@ -357,7 +357,7 @@ window.ExileParser = (function () {
         }
       }
     }
-    if (item.mods.length && enabledCnt === 0) {
+    if (item.rarity !== 'Unique' && item.mods.length && enabledCnt === 0) {
       item.mods[0].enabled = true;
     }
 

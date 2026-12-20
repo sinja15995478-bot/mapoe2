@@ -30,7 +30,7 @@ namespace ExilePulse
         private static bool _itemsLoadedKr;
         private static bool _itemsLoadedEn;
 
-        private static List<string> _liveLeagues;
+        private static List<KeyValuePair<string, string>> _liveLeagues;
         private static bool _leaguesAttempted;
         private static readonly Dictionary<string, KeyValuePair<DateTime, Dictionary<string, object>>> _searchCache =
             new Dictionary<string, KeyValuePair<DateTime, Dictionary<string, object>>>();
@@ -133,6 +133,8 @@ namespace ExilePulse
             if (c == "vaal") return amount * 1.5;
             if (c == "alch" || c == "alchemy") return amount * 0.6;
             if (c == "regal") return amount * 0.4;
+            if (c == "aug" || c == "augmentation") return amount * 0.05;
+            if (c == "transmute" || c == "transmutation") return amount * 0.03;
             if (c == "mirror") return amount * divRate * 400.0;
             return amount;
         }
@@ -148,6 +150,8 @@ namespace ExilePulse
             if (c == "alch") return "Alch";
             if (c == "vaal") return "Vaal";
             if (c == "chance") return "Chance";
+            if (c == "aug") return "Aug";
+            if (c == "transmute") return "Trans";
             if (c == "mirror") return "Mirror";
             return currencyId ?? "";
         }
@@ -417,10 +421,14 @@ namespace ExilePulse
             }
         }
 
-        public static string ResolveValidLeague(string preferredLeague, bool isKorean)
+        public static List<KeyValuePair<string, string>> GetAvailableLeagues(bool isKorean)
         {
-            string fallback = string.IsNullOrWhiteSpace(preferredLeague) ? "Standard" : preferredLeague.Trim();
-            List<string> cached;
+            return GetAvailableLeagues(isKorean, false);
+        }
+
+        public static List<KeyValuePair<string, string>> GetAvailableLeagues(bool isKorean, bool allowNetwork)
+        {
+            List<KeyValuePair<string, string>> cached;
             bool needFetch;
             lock (_cacheLock)
             {
@@ -431,40 +439,85 @@ namespace ExilePulse
 
             if (needFetch)
             {
-                try
+                if (allowNetwork)
                 {
-                    string raw = HttpGetText(GetTradeOrigin(isKorean) + "/api/trade2/data/leagues", 5000);
-                    JavaScriptSerializer js = new JavaScriptSerializer();
-                    Dictionary<string, object> root = js.Deserialize<Dictionary<string, object>>(raw);
-                    IEnumerable seq = (root != null && root.ContainsKey("result")) ? root["result"] as IEnumerable : null;
-                    List<string> found = new List<string>();
-                    if (seq != null)
-                    {
-                        foreach (object o in seq)
-                        {
-                            Dictionary<string, object> d = o as Dictionary<string, object>;
-                            if (d != null && d.ContainsKey("id"))
-                            {
-                                string id = Convert.ToString(d["id"]);
-                                if (!string.IsNullOrEmpty(id)) found.Add(id);
-                            }
-                        }
-                    }
-                    if (found.Count > 0)
-                    {
-                        lock (_cacheLock) { _liveLeagues = found; cached = found; }
-                    }
+                    cached = FetchLiveLeaguesSync(isKorean);
                 }
-                catch { }
+                else
+                {
+                    System.Threading.ThreadPool.QueueUserWorkItem(delegate { FetchLiveLeaguesSync(isKorean); });
+                }
             }
 
             if (cached != null && cached.Count > 0)
             {
-                foreach (string lg in cached)
+                return new List<KeyValuePair<string, string>>(cached);
+            }
+
+            return new List<KeyValuePair<string, string>>
+            {
+                new KeyValuePair<string, string>("Conquerors of Wraeclast", "레이클라스트의 정복자들"),
+                new KeyValuePair<string, string>("HC Conquerors of Wraeclast", "HC 정복자들"),
+                new KeyValuePair<string, string>("Standard", "스탠다드"),
+                new KeyValuePair<string, string>("Hardcore", "하드코어")
+            };
+        }
+
+        private static List<KeyValuePair<string, string>> FetchLiveLeaguesSync(bool isKorean)
+        {
+            try
+            {
+                string raw = HttpGetText(GetTradeOrigin(isKorean) + "/api/trade2/data/leagues", 5000);
+                JavaScriptSerializer js = new JavaScriptSerializer();
+                Dictionary<string, object> root = js.Deserialize<Dictionary<string, object>>(raw);
+                IEnumerable seq = (root != null && root.ContainsKey("result")) ? root["result"] as IEnumerable : null;
+                List<KeyValuePair<string, string>> found = new List<KeyValuePair<string, string>>();
+                if (seq != null)
                 {
-                    if (string.Equals(lg, fallback, StringComparison.OrdinalIgnoreCase)) return lg;
+                    foreach (object o in seq)
+                    {
+                        Dictionary<string, object> d = o as Dictionary<string, object>;
+                        if (d != null && d.ContainsKey("id"))
+                        {
+                            string id = Convert.ToString(d["id"]);
+                            string txt = (d.ContainsKey("text") && d["text"] != null) ? Convert.ToString(d["text"]) : id;
+                            if (!string.IsNullOrEmpty(id)) found.Add(new KeyValuePair<string, string>(id, txt));
+                        }
+                    }
                 }
-                return cached[0];
+                if (found.Count > 0)
+                {
+                    lock (_cacheLock) { _liveLeagues = found; }
+                    return found;
+                }
+            }
+            catch { }
+            return null;
+        }
+
+        public static string GetLeagueDisplayLabel(string leagueId)
+        {
+            if (string.IsNullOrWhiteSpace(leagueId)) return "리그 미지정";
+            List<KeyValuePair<string, string>> list = GetAvailableLeagues(true, false);
+            foreach (KeyValuePair<string, string> kv in list)
+            {
+                if (string.Equals(kv.Key, leagueId, StringComparison.OrdinalIgnoreCase))
+                    return kv.Value;
+            }
+            return leagueId;
+        }
+
+        public static string ResolveValidLeague(string preferredLeague, bool isKorean)
+        {
+            string fallback = string.IsNullOrWhiteSpace(preferredLeague) ? "Standard" : preferredLeague.Trim();
+            List<KeyValuePair<string, string>> list = GetAvailableLeagues(isKorean, true);
+            if (list != null && list.Count > 0)
+            {
+                foreach (KeyValuePair<string, string> kv in list)
+                {
+                    if (string.Equals(kv.Key, fallback, StringComparison.OrdinalIgnoreCase)) return kv.Key;
+                }
+                return list[0].Key;
             }
             return fallback;
         }
@@ -811,19 +864,12 @@ namespace ExilePulse
                 filters["equipment_filters"] = new Dictionary<string, object> { { "filters", eqFilters } };
             }
 
-            // Sort in Exalted/Divine so 1-regal / 1-alch junk doesn't skew prices
-            filters["trade_filters"] = new Dictionary<string, object>
+            // Use PoE2 official Trade2 default currency mode ("Exalted Orb Equivalent" / price.option omitted)
+            // so Chaos Orb, Annul, Exalted, and Divine listings are all included and sorted accurately!
+            if (filters.Count > 0)
             {
-                {
-                    "filters",
-                    new Dictionary<string, object>
-                    {
-                        { "price", new Dictionary<string, object> { { "option", "exalted_divine" } } }
-                    }
-                }
-            };
-
-            query["filters"] = filters;
+                query["filters"] = filters;
+            }
 
             Dictionary<string, object> payload = new Dictionary<string, object>();
             payload["query"] = query;

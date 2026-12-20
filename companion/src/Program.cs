@@ -615,6 +615,35 @@ namespace ExilePulse
             };
             menu.Items.Add(_autoStartMenuItem);
 
+            ToolStripMenuItem leagueMenu = new ToolStripMenuItem("🏆 검색 리그 선택 (" + PriceEngine.GetLeagueDisplayLabel(_repo.GetActiveLeague()) + ")");
+            string[] leagueIds = new string[] { "Conquerors of Wraeclast", "HC Conquerors of Wraeclast", "Standard", "Hardcore" };
+            string[] leagueLabels = new string[] { "레이클라스트의 정복자들 (기본)", "HC 레이클라스트의 정복자들", "스탠다드 (Standard)", "하드코어 (Hardcore)" };
+            for (int li = 0; li < leagueIds.Length; li++)
+            {
+                string lid = leagueIds[li];
+                string llbl = leagueLabels[li];
+                ToolStripMenuItem lItem = new ToolStripMenuItem(llbl);
+                lItem.Checked = string.Equals(_repo.GetActiveLeague(), lid, StringComparison.OrdinalIgnoreCase);
+                lItem.Click += delegate
+                {
+                    if (_repo.Prefs != null)
+                    {
+                        _repo.Prefs.selectedLeague = lid;
+                        _repo.SavePrefs(_repo.Prefs);
+                    }
+                    foreach (ToolStripItem sib in leagueMenu.DropDownItems)
+                    {
+                        ToolStripMenuItem sm = sib as ToolStripMenuItem;
+                        if (sm != null) sm.Checked = (sm == lItem);
+                    }
+                    leagueMenu.Text = "🏆 검색 리그 선택 (" + PriceEngine.GetLeagueDisplayLabel(lid) + ")";
+                    app.Dispatcher.BeginInvoke((Action)delegate { if (_overlay != null) _overlay.RefreshLeagueButtonLabel(); });
+                    if (_trayIcon != null) _trayIcon.ShowBalloonTip(2000, "ExilePulse 리그 변경", "검색 리그가 [" + llbl + "]로 변경되었습니다.", ToolTipIcon.Info);
+                };
+                leagueMenu.DropDownItems.Add(lItem);
+            }
+            menu.Items.Add(leagueMenu);
+
             ToolStripMenuItem unlockHudItem = new ToolStripMenuItem("액트 · 파밍 HUD 클릭 통과 잠금 해제");
             unlockHudItem.Click += delegate
             {
@@ -1272,6 +1301,18 @@ namespace ExilePulse
                 return 16;
             }
             emit(string.Format("[PASS] KakaoClient.txt Zone Detection (G5_3_1 / 수로) & Complete 1~6장 Guide ({0} steps)", repo.FlatActSteps.Count));
+
+            // 3f. Verify Unique items keep roll mods unchecked by default (so 1 Ex uniques aren't inflated by max rolls!)
+            ParsedItem uniq = ItemParser.Parse(repo.Samples[2].text, repo.ModWeights, repo.Waystones, null);
+            int uniqEnabled = 0;
+            if (uniq != null) { foreach (ParsedMod um in uniq.Mods) { if (um.Enabled) uniqEnabled++; } }
+            if (uniq == null || uniq.Rarity != "Unique" || uniqEnabled != 0)
+            {
+                emit("FAIL: Unique item should default to 0 checked roll mods (got " + uniqEnabled + ")");
+                File.WriteAllText(logPath, log.ToString(), Encoding.UTF8);
+                return 17;
+            }
+            emit("[PASS] Unique default filter keeps roll mods unchecked (prevents max-roll price inflation)");
 
             // 4. Test Waystone custom rule filtering (CI disables extra_chaos)
             HashSet<string> ciRules = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "ele_weakness", "less_recovery", "monster_crit", "burning_ground", "monster_speed" };

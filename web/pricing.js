@@ -293,10 +293,12 @@ window.ExilePricing = (function () {
       }
     }
 
-    query.filters = {
-      type_filters: { filters: typeFilters },
-      trade_filters: { filters: { price: { option: 'exalted_divine' } } }
-    };
+    // Use PoE2 official Trade2 default ("Exalted Orb Equivalent") so Chaos/Annul/Exalted/Divine all match
+    if (Object.keys(typeFilters).length > 0) {
+      query.filters = {
+        type_filters: { filters: typeFilters }
+      };
+    }
 
     return {
       query,

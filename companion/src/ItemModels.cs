@@ -41,6 +41,7 @@ namespace ExilePulse
     {
         public bool onlyInGameCtrlD { get; set; }
         public bool autoSendTradeWhisper { get; set; }
+        public string selectedLeague { get; set; }
         public string clientTxtPath { get; set; }
         public List<string> enabledWaystoneRuleIds { get; set; }
         public List<string> mutedUsers { get; set; }
@@ -50,6 +51,7 @@ namespace ExilePulse
         {
             onlyInGameCtrlD = true;
             autoSendTradeWhisper = false;
+            selectedLeague = "";
             clientTxtPath = "";
             enabledWaystoneRuleIds = new List<string>();
             mutedUsers = new List<string>();
@@ -489,6 +491,15 @@ namespace ExilePulse
                 File.WriteAllText(PrefsPath, json, Encoding.UTF8);
             }
             catch { }
+        }
+
+        public string GetActiveLeague()
+        {
+            if (Prefs != null && !string.IsNullOrWhiteSpace(Prefs.selectedLeague))
+                return Prefs.selectedLeague.Trim();
+            if (Manifest != null && !string.IsNullOrWhiteSpace(Manifest.league))
+                return Manifest.league.Trim();
+            return "Standard";
         }
 
         public HashSet<string> GetEnabledWaystoneRuleSet()
