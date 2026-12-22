@@ -70,7 +70,20 @@ namespace ExilePulse
             {
                 IntPtr hwnd = new WindowInteropHelper(this).Handle;
                 NativeMethods.SetClickThrough(hwnd, false);
+                NativeMethods.EnsureTopmostNoActivate(hwnd);
             };
+
+            // Keep dock cleanly above PoE2 borderless fullscreen without ever stealing game focus
+            System.Windows.Threading.DispatcherTimer zKeeper = new System.Windows.Threading.DispatcherTimer();
+            zKeeper.Interval = TimeSpan.FromMilliseconds(2200);
+            zKeeper.Tick += delegate
+            {
+                if (!IsVisible) return;
+                IntPtr hwnd = new WindowInteropHelper(this).Handle;
+                if (hwnd != IntPtr.Zero) NativeMethods.EnsureTopmostNoActivate(hwnd);
+            };
+            zKeeper.Start();
+            Closed += delegate { zKeeper.Stop(); };
         }
 
         private static SolidColorBrush BrushFromHex(string hex)

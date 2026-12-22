@@ -4,9 +4,11 @@ using System.Diagnostics;
 using System.Globalization;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
 using System.Windows.Input;
 using System.Windows.Interop;
 using System.Windows.Media;
+using System.Windows.Media.Effects;
 
 namespace ExilePulse
 {
@@ -23,51 +25,137 @@ namespace ExilePulse
             }
         }
 
+        // Theme palette (Matte obsidian dark, crisp hairline borders, restrained pro accents)
+        private const string BgMain = "#12151C";
+        private const string BgBar = "#0D1016";
+        private const string BgCard = "#171B24";
+        private const string BgInput = "#0B0E14";
+        private const string BgHover = "#1C2230";
+        private const string BorderHair = "#242B3A";
+        private const string BorderFocus = "#38BDF8";
+        private const string TextPrimary = "#F1F5F9";
+        private const string TextSecondary = "#94A3B8";
+        private const string TextMuted = "#64748B";
+        private const string AccentCyan = "#38BDF8";
+        private const string AccentGold = "#F5C451";
+        private const string AccentGreen = "#4ADE80";
+        private const string AccentPurple = "#A78BFA";
+        private const string AccentRed = "#F87171";
+
         private readonly DataRepository _repo;
         private readonly Func<string> _getWebBaseUrl;
         private ParsedItem _currentItem;
-        private int _sampleIndex;
         private bool _isPinned;
-        private bool _suppressSliderEvents;
+        private bool _suppressEvents;
         private DateTime _shownAtUtc = DateTime.MinValue;
         private int _liveLookupGen;
+
+        // Live query & pagination state
         private string _lastLiveTradeUrl = "";
         private Dictionary<string, object> _lastLiveResult;
-        private System.Windows.Threading.DispatcherTimer _debounceTimer;
-        private CheckBox _exactBaseCheck;
-        private CheckBox _securableCheck;
-        private Button _leagueButton;
-        private TextBlock _priceModeLabel;
+        private List<string> _allResultIds = new List<string>();
+        private List<Dictionary<string, object>> _loadedListings = new List<Dictionary<string, object>>();
+        private List<double> _loadedExPrices = new List<double>();
+        private string _activeQueryId = "";
+        private string _activeOrigin = "";
+        private int _totalMatches;
+        private bool _loadingMore;
 
+        // Search filter state
+        private bool _exactBase;
+        private bool _instantBuyoutOnly;
+        private string _currencyFilter = ""; // "", "exalted", "chaos", "divine"
+        private string _rarityMode = "nonunique"; // "nonunique", "any", "rare", "unique"
+        private bool? _filterCorrupted;
+        private bool? _filterFractured;
+        private bool? _filterDesecrated;
+        private bool? _filterMirrored;
+        private int _minRuneSockets;
+
+        // Base stat filter checkboxes & values
+        private bool _useArmour;
+        private int _minArmour;
+        private bool _useEvasion;
+        private int _minEvasion;
+        private bool _useEnergyShield;
+        private int _minEnergyShield;
+        private bool _useDps;
+        private int _minDps;
+
+        // Pseudo (합산) filter state
+        private bool _hasEleResPseudo;
+        private bool _useEleResPseudo;
+        private double _minEleResPseudo;
+        private double _origEleResPseudo;
+        private bool _hasLifePseudo;
+        private bool _useLifePseudo;
+        private double _minLifePseudo;
+        private double _origLifePseudo;
+
+        private System.Windows.Threading.DispatcherTimer _debounceTimer;
+
+        // Header controls
         private Border _rootBorder;
-        private Border _topAccentBar;
-        private TextBlock _rarityBadgeText;
-        private Border _rarityBadgeBorder;
+        private Border _rarityDot;
         private TextBlock _itemNameText;
         private TextBlock _itemBaseText;
-        private WrapPanel _metaPanel;
+        private StackPanel _headerTagsPanel;
+        private StackPanel _subMetaPanel;
         private Button _pinButton;
-
-        private Border _statusBanner;
-        private TextBlock _statusBannerTitle;
-        private TextBlock _statusBannerDesc;
-
-        private Border _priceBox;
-        private TextBlock _priceHeroText;
-        private TextBlock _priceSubText;
-        private TextBlock _priceRangeText;
-        private TextBlock _confidenceText;
         private Button _copyBpoButton;
         private string _lastBpoTag = "~b/o 1 exalted";
 
-        private WrapPanel _presetPanel;
-        private StackPanel _modsContainer;
-        private TextBlock _listingsHeaderText;
-        private Border _listingsBorder;
-        private StackPanel _listingsContainer;
-        private TextBlock _footerStatusText;
+        // Split layout containers
+        private ColumnDefinition _rightColumnDef;
+        private Border _verticalDivider;
+        private Grid _rightColumnGrid;
 
-        private readonly Dictionary<string, TextBlock> _impactLabels = new Dictionary<string, TextBlock>();
+        // Left column controls
+        private TextBlock _priceSourceLabel;
+        private TextBlock _priceHeroText;
+        private TextBlock _priceSubText;
+        private TextBlock _listingsTotalText;
+        private Grid _histogramGrid;
+
+        private Border _waystoneBanner;
+        private TextBlock _waystoneBannerTitle;
+        private TextBlock _waystoneBannerDesc;
+
+        private Border _baseStatsSection;
+        private StackPanel _baseStatsContainer;
+        private TextBlock _modsCountText;
+        private StackPanel _modsContainer;
+        private ScrollViewer _filtersScroll;
+        private ScrollViewer _listingsScroll;
+
+        // Basic / state filter controls
+        private Border _basicFilterPanel;
+        private Button _btnBaseMode;
+        private Button _btnRarityMode;
+        private TextBox _ilvlMinBox;
+        private TextBox _ilvlMaxBox;
+        private TextBox _qualMinBox;
+        private TextBlock _runeSocketText;
+        private Button _btnCorrupted;
+        private Button _btnFractured;
+        private Button _btnDesecrated;
+        private Button _btnMirrored;
+        private Button _btnResearch;
+
+        // Right column controls
+        private Button _btnTradeMode;
+        private Button _btnCurAll;
+        private Button _btnCurEx;
+        private Button _btnCurChaos;
+        private Button _btnCurDiv;
+        private TextBlock _rightListCountText;
+        private StackPanel _listingsContainer;
+        private Button _btnLoadMore;
+
+        // Footer controls
+        private Button _leagueButton;
+        private Border _statusDot;
+        private TextBlock _footerStatusText;
 
         public OverlayWindow(DataRepository repo, Func<string> getWebBaseUrl)
         {
@@ -75,9 +163,10 @@ namespace ExilePulse
             _getWebBaseUrl = getWebBaseUrl;
 
             Title = "ExilePulse Price & Waystone Overlay";
-            Width = 475;
-            MaxHeight = 720;
-            SizeToContent = SizeToContent.Height;
+            Width = 824;
+            Height = 640;
+            MaxHeight = 680;
+            SizeToContent = SizeToContent.Manual;
             WindowStyle = WindowStyle.None;
             AllowsTransparency = true;
             Background = Brushes.Transparent;
@@ -85,10 +174,11 @@ namespace ExilePulse
             ShowInTaskbar = false;
             ResizeMode = ResizeMode.NoResize;
 
+            ApplyDarkControlTemplates();
             BuildUi();
 
             _debounceTimer = new System.Windows.Threading.DispatcherTimer();
-            _debounceTimer.Interval = TimeSpan.FromMilliseconds(520);
+            _debounceTimer.Interval = TimeSpan.FromMilliseconds(460);
             _debounceTimer.Tick += delegate
             {
                 _debounceTimer.Stop();
@@ -118,8 +208,7 @@ namespace ExilePulse
             SourceInitialized += delegate
             {
                 IntPtr hwnd = new WindowInteropHelper(this).Handle;
-                int ex = NativeMethods.GetWindowLong(hwnd, NativeMethods.GWL_EXSTYLE);
-                NativeMethods.SetWindowLong(hwnd, NativeMethods.GWL_EXSTYLE, ex | NativeMethods.WS_EX_TOOLWINDOW);
+                NativeMethods.SetClickThrough(hwnd, false);
             };
         }
 
@@ -128,354 +217,711 @@ namespace ExilePulse
             return (SolidColorBrush)new BrushConverter().ConvertFromString(hex);
         }
 
+        private void ApplyDarkControlTemplates()
+        {
+            try
+            {
+                const string xaml =
+@"<ResourceDictionary xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation'
+                      xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml'>
+  <Style TargetType='CheckBox'>
+    <Setter Property='Focusable' Value='False'/>
+    <Setter Property='Cursor' Value='Hand'/>
+    <Setter Property='Template'>
+      <Setter.Value>
+        <ControlTemplate TargetType='CheckBox'>
+          <Border x:Name='box' Width='15' Height='15' CornerRadius='3' Background='#0B0E14' BorderBrush='#38445C' BorderThickness='1'>
+            <TextBlock x:Name='chk' Text='✓' Foreground='#0A1018' FontSize='10.5' FontWeight='ExtraBold' HorizontalAlignment='Center' VerticalAlignment='Center' Visibility='Collapsed'/>
+          </Border>
+          <ControlTemplate.Triggers>
+            <Trigger Property='IsChecked' Value='True'>
+              <Setter TargetName='box' Property='Background' Value='#38BDF8'/>
+              <Setter TargetName='box' Property='BorderBrush' Value='#38BDF8'/>
+              <Setter TargetName='chk' Property='Visibility' Value='Visible'/>
+            </Trigger>
+            <Trigger Property='IsMouseOver' Value='True'>
+              <Setter TargetName='box' Property='BorderBrush' Value='#7DD3FC'/>
+            </Trigger>
+          </ControlTemplate.Triggers>
+        </ControlTemplate>
+      </Setter.Value>
+    </Setter>
+  </Style>
+
+  <Style TargetType='Slider'>
+    <Setter Property='Focusable' Value='False'/>
+    <Setter Property='Cursor' Value='Hand'/>
+    <Setter Property='Template'>
+      <Setter.Value>
+        <ControlTemplate TargetType='Slider'>
+          <Grid VerticalAlignment='Center' Height='16'>
+            <Border Height='3' CornerRadius='1.5' Background='#252E40' VerticalAlignment='Center'/>
+            <Track x:Name='PART_Track'>
+              <Track.DecreaseRepeatButton>
+                <RepeatButton Command='Slider.DecreaseLarge' Opacity='1'>
+                  <RepeatButton.Template>
+                    <ControlTemplate TargetType='RepeatButton'>
+                      <Border Height='3' CornerRadius='1.5' Background='#2E8BC0' VerticalAlignment='Center'/>
+                    </ControlTemplate>
+                  </RepeatButton.Template>
+                </RepeatButton>
+              </Track.DecreaseRepeatButton>
+              <Track.IncreaseRepeatButton>
+                <RepeatButton Command='Slider.IncreaseLarge' Opacity='0'/>
+              </Track.IncreaseRepeatButton>
+              <Track.Thumb>
+                <Thumb Width='11' Height='11'>
+                  <Thumb.Template>
+                    <ControlTemplate TargetType='Thumb'>
+                      <Ellipse Fill='#38BDF8' Stroke='#0D1118' StrokeThickness='1.5'/>
+                    </ControlTemplate>
+                  </Thumb.Template>
+                </Thumb>
+              </Track.Thumb>
+            </Track>
+          </Grid>
+        </ControlTemplate>
+      </Setter.Value>
+    </Setter>
+  </Style>
+
+  <Style TargetType='ScrollBar'>
+    <Setter Property='Width' Value='6'/>
+    <Setter Property='MinWidth' Value='6'/>
+    <Setter Property='Background' Value='Transparent'/>
+    <Setter Property='Template'>
+      <Setter.Value>
+        <ControlTemplate TargetType='ScrollBar'>
+          <Grid Background='Transparent'>
+            <Track x:Name='PART_Track' IsDirectionReversed='True'>
+              <Track.Thumb>
+                <Thumb>
+                  <Thumb.Template>
+                    <ControlTemplate TargetType='Thumb'>
+                      <Border Background='#2A3448' CornerRadius='3' Margin='1,0,0,0'/>
+                    </ControlTemplate>
+                  </Thumb.Template>
+                </Thumb>
+              </Track.Thumb>
+            </Track>
+          </Grid>
+        </ControlTemplate>
+      </Setter.Value>
+    </Setter>
+  </Style>
+</ResourceDictionary>";
+                ResourceDictionary rd = (ResourceDictionary)System.Windows.Markup.XamlReader.Parse(xaml);
+                Resources.MergedDictionaries.Add(rd);
+            }
+            catch { }
+        }
+
         private void BuildUi()
         {
-            _rootBorder = new Border();
-            _rootBorder.Background = BrushFromHex("#F5121620");
-            _rootBorder.BorderBrush = BrushFromHex("#88DFB86B");
-            _rootBorder.BorderThickness = new Thickness(1.5);
-            _rootBorder.CornerRadius = new CornerRadius(10);
-            _rootBorder.Margin = new Thickness(6);
+            _rootBorder = new Border
+            {
+                Background = BrushFromHex(BgMain),
+                BorderBrush = BrushFromHex(BorderHair),
+                BorderThickness = new Thickness(1),
+                CornerRadius = new CornerRadius(10),
+                Margin = new Thickness(10),
+                Effect = new DropShadowEffect
+                {
+                    Color = Colors.Black,
+                    BlurRadius = 20,
+                    ShadowDepth = 4,
+                    Opacity = 0.65
+                }
+            };
 
-            StackPanel mainStack = new StackPanel();
-            _rootBorder.Child = mainStack;
+            Grid outerGrid = new Grid();
+            outerGrid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto }); // Header
+            outerGrid.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) }); // Body
+            outerGrid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto }); // Footer
 
-            _topAccentBar = new Border();
-            _topAccentBar.Height = 4;
-            _topAccentBar.CornerRadius = new CornerRadius(10, 10, 0, 0);
-            _topAccentBar.Background = BrushFromHex("#E9D07A");
-            mainStack.Children.Add(_topAccentBar);
-
-            // Header (draggable)
-            Grid headerGrid = new Grid();
-            headerGrid.Margin = new Thickness(12, 10, 12, 6);
-            headerGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-            headerGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-            headerGrid.MouseLeftButtonDown += delegate(object s, MouseButtonEventArgs e)
+            // ================= 1. HEADER BAR =================
+            Border headerBorder = new Border
+            {
+                Background = BrushFromHex(BgBar),
+                BorderBrush = BrushFromHex(BorderHair),
+                BorderThickness = new Thickness(0, 0, 0, 1),
+                CornerRadius = new CornerRadius(10, 10, 0, 0),
+                Padding = new Thickness(14, 9, 12, 8),
+                Cursor = Cursors.SizeAll
+            };
+            headerBorder.MouseLeftButtonDown += delegate(object s, MouseButtonEventArgs e)
             {
                 if (e.ButtonState == MouseButtonState.Pressed) DragMove();
             };
 
-            StackPanel titleStack = new StackPanel();
-            StackPanel topRow = new StackPanel { Orientation = Orientation.Horizontal };
+            Grid headerGrid = new Grid();
+            headerGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            headerGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
 
-            _rarityBadgeBorder = new Border
+            StackPanel headerLeft = new StackPanel();
+            StackPanel titleRow = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
+
+            _rarityDot = new Border
             {
-                CornerRadius = new CornerRadius(4),
-                Padding = new Thickness(6, 1, 6, 1),
-                Background = BrushFromHex("#33E9D07A"),
+                Width = 9,
+                Height = 9,
+                CornerRadius = new CornerRadius(2),
+                Background = BrushFromHex(AccentGold),
                 Margin = new Thickness(0, 0, 7, 0),
                 VerticalAlignment = VerticalAlignment.Center
             };
-            _rarityBadgeText = new TextBlock
-            {
-                Text = "희귀",
-                Foreground = BrushFromHex("#E9D07A"),
-                FontSize = 11,
-                FontWeight = FontWeights.Bold
-            };
-            _rarityBadgeBorder.Child = _rarityBadgeText;
-            topRow.Children.Add(_rarityBadgeBorder);
+            titleRow.Children.Add(_rarityDot);
 
             _itemNameText = new TextBlock
             {
-                Text = "ExilePulse 시세 · 지도 분석",
-                Foreground = BrushFromHex("#F5F7FA"),
-                FontSize = 15,
+                Text = "ExilePulse",
+                Foreground = BrushFromHex(AccentGold),
+                FontSize = 13.5,
                 FontWeight = FontWeights.Bold,
-                TextTrimming = TextTrimming.CharacterEllipsis
+                VerticalAlignment = VerticalAlignment.Center
             };
-            topRow.Children.Add(_itemNameText);
-            titleStack.Children.Add(topRow);
+            titleRow.Children.Add(_itemNameText);
 
             _itemBaseText = new TextBlock
             {
-                Text = "아이템이나 경로석에 커서를 올리고 Ctrl+D 또는 Alt+E를 누르세요",
-                Foreground = BrushFromHex("#96A0B5"),
-                FontSize = 12,
-                Margin = new Thickness(0, 2, 0, 0)
+                Text = "",
+                Foreground = BrushFromHex(TextSecondary),
+                FontSize = 11.5,
+                Margin = new Thickness(6, 0, 6, 0),
+                VerticalAlignment = VerticalAlignment.Center
             };
-            titleStack.Children.Add(_itemBaseText);
+            titleRow.Children.Add(_itemBaseText);
 
-            _metaPanel = new WrapPanel { Margin = new Thickness(0, 5, 0, 0) };
-            titleStack.Children.Add(_metaPanel);
+            _headerTagsPanel = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
+            titleRow.Children.Add(_headerTagsPanel);
+            headerLeft.Children.Add(titleRow);
 
-            Grid.SetColumn(titleStack, 0);
-            headerGrid.Children.Add(titleStack);
+            _subMetaPanel = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(16, 4, 0, 0) };
+            headerLeft.Children.Add(_subMetaPanel);
 
-            // Header action buttons
-            StackPanel winBtns = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Top };
+            Grid.SetColumn(headerLeft, 0);
+            headerGrid.Children.Add(headerLeft);
 
-            Button sampleBtn = MakeMiniButton("샘플 전환", "#242C40", "#DFB86B");
-            sampleBtn.ToolTip = "다른 샘플 아이템 / 위험 경로석 테스트";
-            sampleBtn.Click += delegate { CycleSampleItem(); };
-            winBtns.Children.Add(sampleBtn);
+            StackPanel headerRight = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
 
-            _pinButton = MakeMiniButton("고정", "#242C40", "#96A0B5");
-            _pinButton.Margin = new Thickness(4, 0, 0, 0);
-            _pinButton.ToolTip = "창 고정 (바깥 클릭해도 안 닫힘)";
+            _copyBpoButton = MakeCompactBtn("~b/o 복사", "#171C28", TextSecondary, BorderHair);
+            _copyBpoButton.Margin = new Thickness(0, 0, 6, 0);
+            _copyBpoButton.ToolTip = "현재 중앙가 기준 거래소 판매 태그(~b/o) 클립보드 복사";
+            _copyBpoButton.Click += delegate
+            {
+                try
+                {
+                    Clipboard.SetText(_lastBpoTag);
+                    SetStatus(AccentGreen, "판매 태그 복사됨: " + _lastBpoTag);
+                }
+                catch { }
+            };
+            headerRight.Children.Add(_copyBpoButton);
+
+            _pinButton = MakeIconBtn("📌", "창 고정 (다른 곳 클릭해도 닫히지 않음)");
+            _pinButton.Margin = new Thickness(0, 0, 4, 0);
             _pinButton.Click += delegate
             {
                 _isPinned = !_isPinned;
-                _pinButton.Foreground = _isPinned ? BrushFromHex("#101218") : BrushFromHex("#96A0B5");
-                _pinButton.Background = _isPinned ? BrushFromHex("#DFB86B") : BrushFromHex("#242C40");
+                _pinButton.Foreground = BrushFromHex(_isPinned ? AccentCyan : TextMuted);
+                _pinButton.BorderBrush = BrushFromHex(_isPinned ? AccentCyan : BorderHair);
+                _pinButton.Background = BrushFromHex(_isPinned ? "#132436" : "#151923");
             };
-            winBtns.Children.Add(_pinButton);
+            headerRight.Children.Add(_pinButton);
 
-            Button closeBtn = MakeMiniButton("×", "#2B1E24", "#F16A73");
-            closeBtn.Margin = new Thickness(4, 0, 0, 0);
+            Button closeBtn = MakeIconBtn("✕", "닫기 (ESC)");
             closeBtn.Click += delegate { Hide(); };
-            winBtns.Children.Add(closeBtn);
+            headerRight.Children.Add(closeBtn);
 
-            Grid.SetColumn(winBtns, 1);
-            headerGrid.Children.Add(winBtns);
-            mainStack.Children.Add(headerGrid);
+            Grid.SetColumn(headerRight, 1);
+            headerGrid.Children.Add(headerRight);
+            headerBorder.Child = headerGrid;
+            Grid.SetRow(headerBorder, 0);
+            outerGrid.Children.Add(headerBorder);
 
-            // Crafting Slot / Waystone Danger Banner
-            _statusBanner = new Border
+            // ================= 2. TWO-COLUMN BODY =================
+            Grid bodyGrid = new Grid();
+            bodyGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(452) }); // Left
+            bodyGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });    // Divider
+            _rightColumnDef = new ColumnDefinition { Width = new GridLength(350) };              // Right
+            bodyGrid.ColumnDefinitions.Add(_rightColumnDef);
+
+            // ---------- LEFT COLUMN (Grid so bottom filters & re-search button NEVER clip!) ----------
+            Grid leftCol = new Grid { Margin = new Thickness(12, 10, 12, 10) };
+            leftCol.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto }); // 0: Hero + Histogram
+            leftCol.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto }); // 1: Waystone banner
+            leftCol.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) }); // 2: Scrollable Base+Mods
+            leftCol.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto }); // 3: Basic + State Filters
+            leftCol.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto }); // 4: Re-search Button
+
+            // A. Price Hero + Live Mini Histogram
+            Grid heroGrid = new Grid { Margin = new Thickness(0, 0, 0, 6) };
+            heroGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            heroGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(200) });
+
+            StackPanel heroPriceLeft = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
+            StackPanel heroTopLine = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Bottom };
+            _priceSourceLabel = new TextBlock
             {
-                Background = BrushFromHex("#1C2538"),
-                BorderBrush = BrushFromHex("#3A4D70"),
-                BorderThickness = new Thickness(1),
-                CornerRadius = new CornerRadius(7),
-                Margin = new Thickness(12, 2, 12, 7),
-                Padding = new Thickness(10, 6, 10, 6)
-            };
-            StackPanel bannerStack = new StackPanel();
-            _statusBannerTitle = new TextBlock
-            {
-                Text = "접두 0/3 · 접미 0/3",
-                Foreground = BrushFromHex("#7AE8A8"),
-                FontSize = 11.5,
-                FontWeight = FontWeights.Bold
-            };
-            _statusBannerDesc = new TextBlock
-            {
-                Text = "",
-                Foreground = BrushFromHex("#C5D0E6"),
+                Text = "거래소",
+                Foreground = BrushFromHex(TextMuted),
                 FontSize = 11,
-                TextWrapping = TextWrapping.Wrap,
-                Margin = new Thickness(0, 2, 0, 0)
+                Margin = new Thickness(0, 0, 6, 4)
             };
-            bannerStack.Children.Add(_statusBannerTitle);
-            bannerStack.Children.Add(_statusBannerDesc);
-            _statusBanner.Child = bannerStack;
-            mainStack.Children.Add(_statusBanner);
+            heroTopLine.Children.Add(_priceSourceLabel);
 
-            // Hero Price Card
-            _priceBox = new Border
-            {
-                Background = BrushFromHex("#192030"),
-                BorderBrush = BrushFromHex("#2E3A54"),
-                BorderThickness = new Thickness(1),
-                CornerRadius = new CornerRadius(8),
-                Margin = new Thickness(12, 0, 12, 8),
-                Padding = new Thickness(12, 8, 12, 8)
-            };
-            Grid priceGrid = new Grid();
-            priceGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-            priceGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-
-            StackPanel priceLeft = new StackPanel();
-            StackPanel heroRow = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Bottom };
             _priceHeroText = new TextBlock
             {
-                Text = "-- Ex",
-                Foreground = BrushFromHex("#F3CF82"),
+                Text = "조회 중...",
+                Foreground = BrushFromHex(TextPrimary),
                 FontSize = 23,
                 FontWeight = FontWeights.ExtraBold
             };
+            heroTopLine.Children.Add(_priceHeroText);
+            heroPriceLeft.Children.Add(heroTopLine);
+
+            StackPanel heroSubLine = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 2, 0, 0) };
+            _listingsTotalText = new TextBlock
+            {
+                Text = "매물 확인 중",
+                Foreground = BrushFromHex(TextSecondary),
+                FontSize = 11
+            };
+            heroSubLine.Children.Add(_listingsTotalText);
+
             _priceSubText = new TextBlock
             {
                 Text = "",
-                Foreground = BrushFromHex("#67D3F5"),
-                FontSize = 12.5,
-                FontWeight = FontWeights.SemiBold,
-                Margin = new Thickness(8, 0, 0, 3),
-                VerticalAlignment = VerticalAlignment.Bottom
-            };
-            heroRow.Children.Add(_priceHeroText);
-            heroRow.Children.Add(_priceSubText);
-            priceLeft.Children.Add(heroRow);
-
-            _priceRangeText = new TextBlock
-            {
-                Text = "예상 범위: --",
-                Foreground = BrushFromHex("#96A0B5"),
-                FontSize = 11,
-                Margin = new Thickness(0, 2, 0, 0)
-            };
-            priceLeft.Children.Add(_priceRangeText);
-            Grid.SetColumn(priceLeft, 0);
-            priceGrid.Children.Add(priceLeft);
-
-            StackPanel confBox = new StackPanel { VerticalAlignment = VerticalAlignment.Center, HorizontalAlignment = HorizontalAlignment.Right };
-            _priceModeLabel = new TextBlock { Text = "조회 대기", Foreground = BrushFromHex("#67D3F5"), FontSize = 10.5, FontWeight = FontWeights.SemiBold, HorizontalAlignment = HorizontalAlignment.Right };
-            confBox.Children.Add(_priceModeLabel);
-            _confidenceText = new TextBlock { Text = "--", Foreground = BrushFromHex("#58D68D"), FontSize = 13.5, FontWeight = FontWeights.Bold, HorizontalAlignment = HorizontalAlignment.Right };
-            confBox.Children.Add(_confidenceText);
-            _copyBpoButton = MakeMiniButton("~b/o 복사", "#242D42", "#F3CF82");
-            _copyBpoButton.Margin = new Thickness(0, 4, 0, 0);
-            _copyBpoButton.ToolTip = "판매 탭 등록용 ~b/o 가격 태그 복사";
-            _copyBpoButton.Click += delegate
-            {
-                try { Clipboard.SetText(_lastBpoTag); } catch { }
-                _footerStatusText.Text = "✓ 판매 가격 태그 복사됨 → " + _lastBpoTag;
-                _footerStatusText.Foreground = BrushFromHex("#7AE8A8");
-            };
-            confBox.Children.Add(_copyBpoButton);
-            Grid.SetColumn(confBox, 1);
-            priceGrid.Children.Add(confBox);
-
-            _priceBox.Child = priceGrid;
-            mainStack.Children.Add(_priceBox);
-
-            // Quick Roll Presets + Trade2 Filter Toggles
-            _presetPanel = new WrapPanel { Margin = new Thickness(12, 0, 12, 7) };
-            _presetPanel.Children.Add(MakePresetButton("자동 핵심", "smart"));
-            _presetPanel.Children.Add(MakePresetButton("유사 -15%", "loose"));
-            _presetPanel.Children.Add(MakePresetButton("현재 100%", "exact"));
-            _presetPanel.Children.Add(MakePresetButton("상위 +10%", "high"));
-            _presetPanel.Children.Add(MakePresetButton("전체 해제", "none"));
-
-            _exactBaseCheck = new CheckBox
-            {
-                Content = "동일 베이스",
-                IsChecked = false,
-                Foreground = BrushFromHex("#B8C7E0"),
+                Foreground = BrushFromHex(TextMuted),
                 FontSize = 10.5,
-                VerticalAlignment = VerticalAlignment.Center,
-                Margin = new Thickness(6, 2, 6, 2),
-                ToolTip = "체크 시 정확히 같은 베이스 아이템만 검색, 해제 시 같은 부위(예: 반지 전체) 검색"
+                Margin = new Thickness(8, 0, 0, 0)
             };
-            _exactBaseCheck.Checked += delegate { ScheduleLiveLookup(250); };
-            _exactBaseCheck.Unchecked += delegate { ScheduleLiveLookup(250); };
-            _presetPanel.Children.Add(_exactBaseCheck);
+            heroSubLine.Children.Add(_priceSubText);
+            heroPriceLeft.Children.Add(heroSubLine);
 
-            _securableCheck = new CheckBox
+            Grid.SetColumn(heroPriceLeft, 0);
+            heroGrid.Children.Add(heroPriceLeft);
+
+            // 6-bucket mini distribution histogram
+            _histogramGrid = new Grid { Height = 52, VerticalAlignment = VerticalAlignment.Bottom };
+            Grid.SetColumn(_histogramGrid, 1);
+            heroGrid.Children.Add(_histogramGrid);
+
+            Grid.SetRow(heroGrid, 0);
+            leftCol.Children.Add(heroGrid);
+
+            // B. Waystone danger banner (visible only on Waystones)
+            _waystoneBanner = new Border
             {
-                Content = "즉시구매만",
-                IsChecked = false,
-                Foreground = BrushFromHex("#7AE8A8"),
-                FontSize = 10.5,
-                VerticalAlignment = VerticalAlignment.Center,
-                Margin = new Thickness(2, 2, 0, 2),
-                ToolTip = "체크 시 오프라인 즉시구매(인게임 거래소) 매물만 조회"
-            };
-            _securableCheck.Checked += delegate { ScheduleLiveLookup(250); };
-            _securableCheck.Unchecked += delegate { ScheduleLiveLookup(250); };
-            _presetPanel.Children.Add(_securableCheck);
-
-            _leagueButton = MakeMiniButton("🏆 " + PriceEngine.GetLeagueDisplayLabel(_repo.GetActiveLeague()) + " ↻", "#262116", "#F3CF82");
-            _leagueButton.Margin = new Thickness(6, 0, 0, 3);
-            _leagueButton.ToolTip = "현재 검색 리그 (클릭 시 정복자들 / HC / 스탠다드 / 하드코어 순환 전환)";
-            _leagueButton.Click += delegate { CycleActiveLeague(); };
-            _presetPanel.Children.Add(_leagueButton);
-
-            mainStack.Children.Add(_presetPanel);
-
-            // Scrollable Mods List
-            ScrollViewer modsScroll = new ScrollViewer
-            {
-                MaxHeight = 250,
-                VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
-                Margin = new Thickness(12, 0, 12, 8)
-            };
-            _modsContainer = new StackPanel();
-            modsScroll.Content = _modsContainer;
-            mainStack.Children.Add(modsScroll);
-
-            // Listings
-            _listingsHeaderText = new TextBlock
-            {
-                Text = "실시간 조건 일치 매물 (수치 변경 시 즉시 갱신)",
-                Foreground = BrushFromHex("#96A0B5"),
-                FontSize = 11,
-                FontWeight = FontWeights.SemiBold,
-                Margin = new Thickness(14, 0, 14, 4)
-            };
-            mainStack.Children.Add(_listingsHeaderText);
-
-            _listingsBorder = new Border
-            {
-                Background = BrushFromHex("#161B27"),
-                BorderBrush = BrushFromHex("#273147"),
+                Background = BrushFromHex("#241419"),
+                BorderBrush = BrushFromHex("#6B2632"),
                 BorderThickness = new Thickness(1),
-                CornerRadius = new CornerRadius(7),
-                Margin = new Thickness(12, 0, 12, 9),
-                Padding = new Thickness(8, 5, 8, 5)
+                CornerRadius = new CornerRadius(6),
+                Padding = new Thickness(10, 7, 10, 7),
+                Margin = new Thickness(0, 0, 0, 8),
+                Visibility = Visibility.Collapsed
+            };
+            StackPanel wsStack = new StackPanel();
+            _waystoneBannerTitle = new TextBlock { FontSize = 12, FontWeight = FontWeights.Bold, Foreground = BrushFromHex(AccentRed) };
+            _waystoneBannerDesc = new TextBlock { FontSize = 10.5, Foreground = BrushFromHex("#D6DEEB"), TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 2, 0, 0) };
+            wsStack.Children.Add(_waystoneBannerTitle);
+            wsStack.Children.Add(_waystoneBannerDesc);
+            _waystoneBanner.Child = wsStack;
+            Grid.SetRow(_waystoneBanner, 1);
+            leftCol.Children.Add(_waystoneBanner);
+
+            // C. Scrollable Base Stats + Option Filters
+            _filtersScroll = new ScrollViewer
+            {
+                VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
+                Margin = new Thickness(0, 0, 0, 6),
+                Padding = new Thickness(0, 0, 4, 0)
+            };
+            StackPanel filtersBody = new StackPanel();
+
+            // Base Stats block
+            _baseStatsSection = new Border
+            {
+                BorderBrush = BrushFromHex(BorderHair),
+                BorderThickness = new Thickness(0, 1, 0, 0),
+                Padding = new Thickness(0, 6, 0, 6),
+                Visibility = Visibility.Collapsed
+            };
+            StackPanel baseOuter = new StackPanel();
+            baseOuter.Children.Add(BuildSectionHeader("▾ 기본 스탯", null,
+                delegate { ToggleAllBaseStats(true); },
+                delegate { ToggleAllBaseStats(false); },
+                delegate { ScaleAllBaseStats(0.90); }));
+            _baseStatsContainer = new StackPanel { Margin = new Thickness(0, 3, 0, 0) };
+            baseOuter.Children.Add(_baseStatsContainer);
+            _baseStatsSection.Child = baseOuter;
+            filtersBody.Children.Add(_baseStatsSection);
+
+            // Option Conditions block
+            Border modsSection = new Border
+            {
+                BorderBrush = BrushFromHex(BorderHair),
+                BorderThickness = new Thickness(0, 1, 0, 0),
+                Padding = new Thickness(0, 6, 0, 4)
+            };
+            StackPanel modsOuter = new StackPanel();
+            _modsCountText = new TextBlock
+            {
+                Text = "",
+                Foreground = BrushFromHex(TextMuted),
+                FontSize = 10.5,
+                Margin = new Thickness(6, 0, 0, 0),
+                VerticalAlignment = VerticalAlignment.Center
+            };
+            modsOuter.Children.Add(BuildSectionHeader("▾ 옵션 조건", _modsCountText,
+                delegate { SelectAllMods(true); },
+                delegate { SelectAllMods(false); },
+                delegate { ScaleCheckedMods(0.90); }));
+            _modsContainer = new StackPanel { Margin = new Thickness(0, 4, 0, 0) };
+            modsOuter.Children.Add(_modsContainer);
+            modsSection.Child = modsOuter;
+            filtersBody.Children.Add(modsSection);
+
+            _filtersScroll.Content = filtersBody;
+            Grid.SetRow(_filtersScroll, 2);
+            leftCol.Children.Add(_filtersScroll);
+
+            // D. Compact Basic Conditions + State Filters Panel
+            _basicFilterPanel = new Border
+            {
+                BorderBrush = BrushFromHex(BorderHair),
+                BorderThickness = new Thickness(0, 1, 0, 0),
+                Padding = new Thickness(0, 7, 0, 7)
+            };
+            StackPanel basicStack = new StackPanel();
+
+            // Row 1: Base / Rarity / Rune Sockets
+            Grid r1 = new Grid { Margin = new Thickness(0, 0, 0, 5) };
+            r1.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1.25, GridUnitType.Star) });
+            r1.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(6) });
+            r1.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1.0, GridUnitType.Star) });
+            r1.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(6) });
+            r1.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(0.95, GridUnitType.Star) });
+
+            _btnBaseMode = MakeFilterBoxButton("모든 베이스");
+            _btnBaseMode.ToolTip = "클릭 시 [모든 베이스(슬롯)] ↔ [정확한 베이스] 전환";
+            _btnBaseMode.Click += delegate
+            {
+                _exactBase = !_exactBase;
+                RefreshBasicFilterLabels();
+                ScheduleLiveLookup(200);
+            };
+            Grid.SetColumn(_btnBaseMode, 0);
+            r1.Children.Add(_btnBaseMode);
+
+            _btnRarityMode = MakeFilterBoxButton("희귀도: 비고유");
+            _btnRarityMode.ToolTip = "클릭 시 희귀도 필터 전환 (비고유 / 모두 / 희귀 / 고유)";
+            _btnRarityMode.Click += delegate
+            {
+                if (_rarityMode == "nonunique") _rarityMode = "any";
+                else if (_rarityMode == "any") _rarityMode = "rare";
+                else if (_rarityMode == "rare") _rarityMode = "unique";
+                else _rarityMode = "nonunique";
+                RefreshBasicFilterLabels();
+                ScheduleLiveLookup(200);
+            };
+            Grid.SetColumn(_btnRarityMode, 2);
+            r1.Children.Add(_btnRarityMode);
+
+            // Rune sockets stepper cell
+            Border runeBox = new Border
+            {
+                Background = BrushFromHex(BgInput),
+                BorderBrush = BrushFromHex(BorderHair),
+                BorderThickness = new Thickness(1),
+                CornerRadius = new CornerRadius(4),
+                Padding = new Thickness(6, 2, 4, 2)
+            };
+            Grid runeG = new Grid();
+            runeG.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            runeG.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            runeG.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            _runeSocketText = new TextBlock
+            {
+                Text = "룬 홈: 무관",
+                Foreground = BrushFromHex(TextSecondary),
+                FontSize = 10.5,
+                VerticalAlignment = VerticalAlignment.Center
+            };
+            Grid.SetColumn(_runeSocketText, 0);
+            runeG.Children.Add(_runeSocketText);
+
+            Button runeMinus = MakeTinyStepBtn("−");
+            runeMinus.Click += delegate
+            {
+                if (_minRuneSockets > 0) { _minRuneSockets--; RefreshBasicFilterLabels(); ScheduleLiveLookup(250); }
+            };
+            Grid.SetColumn(runeMinus, 1);
+            runeG.Children.Add(runeMinus);
+
+            Button runePlus = MakeTinyStepBtn("+");
+            runePlus.Click += delegate
+            {
+                if (_minRuneSockets < 4) { _minRuneSockets++; RefreshBasicFilterLabels(); ScheduleLiveLookup(250); }
+            };
+            Grid.SetColumn(runePlus, 2);
+            runeG.Children.Add(runePlus);
+            runeBox.Child = runeG;
+            Grid.SetColumn(runeBox, 4);
+            r1.Children.Add(runeBox);
+            basicStack.Children.Add(r1);
+
+            // Row 2: Item Level [min] [MAX] + Quality [min]
+            Grid r2 = new Grid { Margin = new Thickness(0, 0, 0, 6) };
+            r2.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1.35, GridUnitType.Star) });
+            r2.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(6) });
+            r2.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(0.95, GridUnitType.Star) });
+
+            Border ilvlWrap = new Border
+            {
+                Background = BrushFromHex(BgInput),
+                BorderBrush = BrushFromHex(BorderHair),
+                BorderThickness = new Thickness(1),
+                CornerRadius = new CornerRadius(4),
+                Padding = new Thickness(7, 2, 5, 2)
+            };
+            Grid ilvlG = new Grid();
+            ilvlG.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            ilvlG.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            ilvlG.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            ilvlG.Children.Add(new TextBlock { Text = "아이템 레벨", Foreground = BrushFromHex(TextMuted), FontSize = 10.5, VerticalAlignment = VerticalAlignment.Center });
+
+            _ilvlMinBox = MakeNumericBox("", 34, "최소 iLvl");
+            _ilvlMinBox.Margin = new Thickness(4, 0, 3, 0);
+            _ilvlMinBox.TextChanged += delegate { if (!_suppressEvents) ScheduleLiveLookup(500); };
+            Grid.SetColumn(_ilvlMinBox, 1);
+            ilvlG.Children.Add(_ilvlMinBox);
+
+            _ilvlMaxBox = MakeNumericBox("", 34, "MAX");
+            _ilvlMaxBox.TextChanged += delegate { if (!_suppressEvents) ScheduleLiveLookup(500); };
+            Grid.SetColumn(_ilvlMaxBox, 2);
+            ilvlG.Children.Add(_ilvlMaxBox);
+            ilvlWrap.Child = ilvlG;
+            Grid.SetColumn(ilvlWrap, 0);
+            r2.Children.Add(ilvlWrap);
+
+            Border qualWrap = new Border
+            {
+                Background = BrushFromHex(BgInput),
+                BorderBrush = BrushFromHex(BorderHair),
+                BorderThickness = new Thickness(1),
+                CornerRadius = new CornerRadius(4),
+                Padding = new Thickness(7, 2, 5, 2)
+            };
+            Grid qualG = new Grid();
+            qualG.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            qualG.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            qualG.Children.Add(new TextBlock { Text = "퀄리티 %", Foreground = BrushFromHex(TextMuted), FontSize = 10.5, VerticalAlignment = VerticalAlignment.Center });
+            _qualMinBox = MakeNumericBox("", 36, "최소");
+            _qualMinBox.TextChanged += delegate { if (!_suppressEvents) ScheduleLiveLookup(500); };
+            Grid.SetColumn(_qualMinBox, 1);
+            qualG.Children.Add(_qualMinBox);
+            qualWrap.Child = qualG;
+            Grid.SetColumn(qualWrap, 2);
+            r2.Children.Add(qualWrap);
+            basicStack.Children.Add(r2);
+
+            // Row 3: State filter pills (Corrupted / Fractured / Desecrated / Mirrored)
+            Grid r3 = new Grid();
+            for (int ci = 0; ci < 4; ci++)
+            {
+                if (ci > 0) r3.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(5) });
+                r3.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            }
+            _btnCorrupted = MakeStatePill("타락 무관");
+            _btnCorrupted.Click += delegate { _filterCorrupted = CycleTriState(_filterCorrupted); RefreshBasicFilterLabels(); ScheduleLiveLookup(200); };
+            Grid.SetColumn(_btnCorrupted, 0);
+            r3.Children.Add(_btnCorrupted);
+
+            _btnFractured = MakeStatePill("분열 무관");
+            _btnFractured.Click += delegate { _filterFractured = CycleTriState(_filterFractured); RefreshBasicFilterLabels(); ScheduleLiveLookup(200); };
+            Grid.SetColumn(_btnFractured, 2);
+            r3.Children.Add(_btnFractured);
+
+            _btnDesecrated = MakeStatePill("훼손 무관");
+            _btnDesecrated.Click += delegate { _filterDesecrated = CycleTriState(_filterDesecrated); RefreshBasicFilterLabels(); ScheduleLiveLookup(200); };
+            Grid.SetColumn(_btnDesecrated, 4);
+            r3.Children.Add(_btnDesecrated);
+
+            _btnMirrored = MakeStatePill("복제 무관");
+            _btnMirrored.Click += delegate { _filterMirrored = CycleTriState(_filterMirrored); RefreshBasicFilterLabels(); ScheduleLiveLookup(200); };
+            Grid.SetColumn(_btnMirrored, 6);
+            r3.Children.Add(_btnMirrored);
+
+            basicStack.Children.Add(r3);
+            _basicFilterPanel.Child = basicStack;
+            Grid.SetRow(_basicFilterPanel, 3);
+            leftCol.Children.Add(_basicFilterPanel);
+
+            // E. Primary Cyan-accented Re-search Button
+            _btnResearch = new Button
+            {
+                Content = "↻  다시 검색",
+                Height = 31,
+                Background = BrushFromHex("#102234"),
+                Foreground = BrushFromHex("#7DD3FC"),
+                BorderBrush = BrushFromHex("#256FA0"),
+                BorderThickness = new Thickness(1),
+                FontSize = 12,
+                FontWeight = FontWeights.SemiBold,
+                Cursor = Cursors.Hand
+            };
+            _btnResearch.Click += delegate
+            {
+                if (_debounceTimer != null) _debounceTimer.Stop();
+                RunOverlayLiveTradeLookup();
+            };
+            Grid.SetRow(_btnResearch, 4);
+            leftCol.Children.Add(_btnResearch);
+
+            Grid.SetColumn(leftCol, 0);
+            bodyGrid.Children.Add(leftCol);
+
+            // ---------- VERTICAL DIVIDER ----------
+            _verticalDivider = new Border
+            {
+                Width = 1,
+                Background = BrushFromHex(BorderHair)
+            };
+            Grid.SetColumn(_verticalDivider, 1);
+            bodyGrid.Children.Add(_verticalDivider);
+
+            // ---------- RIGHT COLUMN (LIVE LISTINGS) ----------
+            _rightColumnGrid = new Grid { Margin = new Thickness(11, 10, 12, 10) };
+            _rightColumnGrid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto }); // Filter pills
+            _rightColumnGrid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto }); // Header
+            _rightColumnGrid.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) }); // List
+            _rightColumnGrid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto }); // Load more
+
+            // Top Filter Strip: [즉시+직거래 ▾]   [전체][엑잘만][카오스만][디바인만]
+            Grid rightTop = new Grid { Margin = new Thickness(0, 0, 0, 8) };
+            rightTop.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            rightTop.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+
+            _btnTradeMode = MakeCompactBtn("즉시+직거래 ▾", BgInput, TextPrimary, BorderHair);
+            _btnTradeMode.HorizontalAlignment = HorizontalAlignment.Left;
+            _btnTradeMode.ToolTip = "클릭 시 [즉시 구입 + 직거래] ↔ [즉시 구입만(수수료)] 전환";
+            _btnTradeMode.Click += delegate
+            {
+                _instantBuyoutOnly = !_instantBuyoutOnly;
+                RefreshRightFilterButtons();
+                ScheduleLiveLookup(180);
+            };
+            Grid.SetColumn(_btnTradeMode, 0);
+            rightTop.Children.Add(_btnTradeMode);
+
+            StackPanel curPills = new StackPanel { Orientation = Orientation.Horizontal };
+            _btnCurAll = MakeCurrencyPill("전체", "");
+            _btnCurEx = MakeCurrencyPill("엑잘만", "exalted");
+            _btnCurChaos = MakeCurrencyPill("카오스만", "chaos");
+            _btnCurDiv = MakeCurrencyPill("디바인만", "divine");
+            curPills.Children.Add(_btnCurAll);
+            curPills.Children.Add(_btnCurEx);
+            curPills.Children.Add(_btnCurChaos);
+            curPills.Children.Add(_btnCurDiv);
+            Grid.SetColumn(curPills, 1);
+            rightTop.Children.Add(curPills);
+            Grid.SetRow(rightTop, 0);
+            _rightColumnGrid.Children.Add(rightTop);
+
+            // Section sub-header
+            Grid listHdr = new Grid { Margin = new Thickness(0, 0, 0, 6) };
+            listHdr.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            listHdr.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            listHdr.Children.Add(new TextBlock
+            {
+                Text = "매물 목록",
+                Foreground = BrushFromHex(TextSecondary),
+                FontSize = 11,
+                FontWeight = FontWeights.SemiBold
+            });
+            _rightListCountText = new TextBlock
+            {
+                Text = "마우스 올리면 옵션 상세",
+                Foreground = BrushFromHex(TextMuted),
+                FontSize = 10
+            };
+            Grid.SetColumn(_rightListCountText, 1);
+            listHdr.Children.Add(_rightListCountText);
+            Grid.SetRow(listHdr, 1);
+            _rightColumnGrid.Children.Add(listHdr);
+
+            // Scrollable Listings List
+            _listingsScroll = new ScrollViewer
+            {
+                VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
+                Padding = new Thickness(0, 0, 3, 0)
             };
             _listingsContainer = new StackPanel();
-            _listingsBorder.Child = _listingsContainer;
-            mainStack.Children.Add(_listingsBorder);
+            _listingsScroll.Content = _listingsContainer;
+            Grid.SetRow(_listingsScroll, 2);
+            _rightColumnGrid.Children.Add(_listingsScroll);
 
-            // Bottom Action Bar
-            Grid footerGrid = new Grid { Margin = new Thickness(12, 0, 12, 9) };
-            footerGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-            footerGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(6) });
-            footerGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(0.95, GridUnitType.Star) });
-            footerGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(6) });
-            footerGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1.15, GridUnitType.Star) });
-
-            Button btnLiveApi = new Button
+            // Load More Button
+            _btnLoadMore = new Button
             {
-                Content = "실시간 재조회",
-                Height = 30,
-                Background = BrushFromHex("#1A2D3D"),
-                Foreground = BrushFromHex("#67D3F5"),
-                BorderBrush = BrushFromHex("#3A6382"),
+                Content = "+ 10개 더 보기",
+                Height = 29,
+                Margin = new Thickness(0, 8, 0, 0),
+                Background = BrushFromHex(BgCard),
+                Foreground = BrushFromHex(TextSecondary),
+                BorderBrush = BrushFromHex(BorderHair),
                 BorderThickness = new Thickness(1),
-                FontSize = 11.5,
-                FontWeight = FontWeights.Bold,
-                Cursor = Cursors.Hand
-            };
-            btnLiveApi.Click += delegate { RunOverlayLiveTradeLookup(); };
-            Grid.SetColumn(btnLiveApi, 0);
-            footerGrid.Children.Add(btnLiveApi);
-
-            Button btnTrade = new Button
-            {
-                Content = "한국 거래소 ↗",
-                Height = 30,
-                Background = BrushFromHex("#222A3D"),
-                Foreground = BrushFromHex("#EEF1F7"),
-                BorderBrush = BrushFromHex("#3A4866"),
-                BorderThickness = new Thickness(1),
-                FontSize = 11.5,
+                FontSize = 11,
                 FontWeight = FontWeights.SemiBold,
-                Cursor = Cursors.Hand
+                Cursor = Cursors.Hand,
+                Visibility = Visibility.Collapsed
             };
-            btnTrade.Click += delegate
+            _btnLoadMore.Click += delegate { LoadMoreListings(); };
+            Grid.SetRow(_btnLoadMore, 3);
+            _rightColumnGrid.Children.Add(_btnLoadMore);
+
+            Grid.SetColumn(_rightColumnGrid, 2);
+            bodyGrid.Children.Add(_rightColumnGrid);
+
+            Grid.SetRow(bodyGrid, 1);
+            outerGrid.Children.Add(bodyGrid);
+
+            // ================= 3. BOTTOM FOOTER BAR =================
+            Border footerBorder = new Border
+            {
+                Background = BrushFromHex(BgBar),
+                BorderBrush = BrushFromHex(BorderHair),
+                BorderThickness = new Thickness(0, 1, 0, 0),
+                CornerRadius = new CornerRadius(0, 0, 10, 10),
+                Padding = new Thickness(12, 7, 12, 7)
+            };
+            Grid footGrid = new Grid();
+            footGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            footGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            footGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+
+            StackPanel footLeft = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
+
+            Button btnTradeKr = MakeFooterLinkBtn("↗ 거래소에서 열기");
+            btnTradeKr.Click += delegate
             {
                 if (_currentItem == null) return;
-                ParsedItem itemSnap = _currentItem;
-                string lg = _repo.GetActiveLeague();
-                bool exactB = _exactBaseCheck != null && _exactBaseCheck.IsChecked == true;
-                bool secOnly = _securableCheck != null && _securableCheck.IsChecked == true;
-                _footerStatusText.Text = "현재 체크된 옵션 조건으로 한국 거래소 여는 중...";
-                _footerStatusText.Foreground = BrushFromHex("#67D3F5");
-
-                System.Threading.ThreadPool.QueueUserWorkItem(delegate
-                {
-                    string directUrl = PriceEngine.BuildDirectTradeUrl(itemSnap, lg, exactB, secOnly, true);
-                    OpenUrl(directUrl);
-                });
+                OpenTradeSite(false);
             };
-            Grid.SetColumn(btnTrade, 2);
-            footerGrid.Children.Add(btnTrade);
+            footLeft.Children.Add(btnTradeKr);
 
-            Button btnWeb = new Button
+            Button btnTradeEn = MakeFooterLinkBtn("🌐 영문 거래소");
+            btnTradeEn.Margin = new Thickness(10, 0, 0, 0);
+            btnTradeEn.Click += delegate
             {
-                Content = "웹 상세 분석 ↗",
-                Height = 30,
-                Background = BrushFromHex("#DFB86B"),
-                Foreground = BrushFromHex("#101218"),
-                BorderBrush = BrushFromHex("#F3CF82"),
-                BorderThickness = new Thickness(1),
-                FontSize = 11.5,
-                FontWeight = FontWeights.Bold,
-                Cursor = Cursors.Hand
+                if (_currentItem == null) return;
+                OpenTradeSite(true);
             };
+            footLeft.Children.Add(btnTradeEn);
+
+            Button btnWeb = MakeFooterLinkBtn("📊 웹 상세 분석");
+            btnWeb.Margin = new Thickness(10, 0, 0, 0);
             btnWeb.Click += delegate
             {
                 CaptureOverlaySnapshot();
@@ -483,129 +929,337 @@ namespace ExilePulse
                 string target = baseUrl;
                 if (_currentItem != null && !string.IsNullOrEmpty(_currentItem.RawText))
                 {
-                    // Pass short #from=overlay pointer so Windows ShellExecute never truncates long Korean item URLs!
                     target = baseUrl.TrimEnd('/') + "/#from=overlay&t=" + DateTime.UtcNow.Ticks;
                 }
                 OpenUrl(target);
             };
-            Grid.SetColumn(btnWeb, 4);
-            footerGrid.Children.Add(btnWeb);
-            mainStack.Children.Add(footerGrid);
+            footLeft.Children.Add(btnWeb);
+            Grid.SetColumn(footLeft, 0);
+            footGrid.Children.Add(footLeft);
 
+            // Center/Right status
+            StackPanel statusWrap = new StackPanel
+            {
+                Orientation = Orientation.Horizontal,
+                HorizontalAlignment = HorizontalAlignment.Right,
+                VerticalAlignment = VerticalAlignment.Center,
+                Margin = new Thickness(10, 0, 10, 0)
+            };
+            _statusDot = new Border
+            {
+                Width = 6,
+                Height = 6,
+                CornerRadius = new CornerRadius(3),
+                Background = BrushFromHex(AccentGreen),
+                Margin = new Thickness(0, 0, 6, 0),
+                VerticalAlignment = VerticalAlignment.Center
+            };
+            statusWrap.Children.Add(_statusDot);
             _footerStatusText = new TextBlock
             {
-                Text = "ESC 닫기 · 슬라이더 위 마우스 휠로 수치 미세조정 · Alt+Q 빠른 인스펙트",
-                Foreground = BrushFromHex("#738099"),
+                Text = "준비 완료",
+                Foreground = BrushFromHex(TextMuted),
                 FontSize = 10.5,
-                HorizontalAlignment = HorizontalAlignment.Center,
-                Margin = new Thickness(0, 0, 0, 8)
+                TextTrimming = TextTrimming.CharacterEllipsis,
+                MaxWidth = 260,
+                VerticalAlignment = VerticalAlignment.Center
             };
-            mainStack.Children.Add(_footerStatusText);
+            statusWrap.Children.Add(_footerStatusText);
+            Grid.SetColumn(statusWrap, 1);
+            footGrid.Children.Add(statusWrap);
 
+            _leagueButton = MakeCompactBtn("🏆 " + PriceEngine.GetLeagueDisplayLabel(_repo.GetActiveLeague()) + " ↻", "#1B1810", AccentGold, "#453A20");
+            _leagueButton.ToolTip = "현재 검색 리그 (클릭 시 정복자들 / HC / 스탠다드 / 하드코어 전환)";
+            _leagueButton.Click += delegate { CycleActiveLeague(); };
+            Grid.SetColumn(_leagueButton, 2);
+            footGrid.Children.Add(_leagueButton);
+
+            footerBorder.Child = footGrid;
+            Grid.SetRow(footerBorder, 2);
+            outerGrid.Children.Add(footerBorder);
+
+            _rootBorder.Child = outerGrid;
             Content = _rootBorder;
+
+            RefreshRightFilterButtons();
         }
 
-        private Button MakeMiniButton(string text, string bgHex, string fgHex)
+        private Grid BuildSectionHeader(string title, TextBlock extraLeft, Action onAll, Action onNone, Action onMinus10)
+        {
+            Grid g = new Grid();
+            g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            g.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+
+            StackPanel left = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
+            left.Children.Add(new TextBlock
+            {
+                Text = title,
+                Foreground = BrushFromHex(TextSecondary),
+                FontSize = 11,
+                FontWeight = FontWeights.SemiBold
+            });
+            if (extraLeft != null) left.Children.Add(extraLeft);
+            Grid.SetColumn(left, 0);
+            g.Children.Add(left);
+
+            StackPanel right = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
+            Button bAll = MakeGhostActionBtn("전체 선택");
+            bAll.Click += delegate { if (onAll != null) onAll(); };
+            Button bNone = MakeGhostActionBtn("전체 해제");
+            bNone.Margin = new Thickness(7, 0, 0, 0);
+            bNone.Click += delegate { if (onNone != null) onNone(); };
+            Button bM10 = MakeGhostActionBtn("-10%");
+            bM10.Margin = new Thickness(7, 0, 0, 0);
+            bM10.Click += delegate { if (onMinus10 != null) onMinus10(); };
+            right.Children.Add(bAll);
+            right.Children.Add(bNone);
+            right.Children.Add(bM10);
+            Grid.SetColumn(right, 1);
+            g.Children.Add(right);
+            return g;
+        }
+
+        private Button MakeGhostActionBtn(string text)
         {
             return new Button
             {
                 Content = text,
-                Padding = new Thickness(7, 2, 7, 2),
-                Background = BrushFromHex(bgHex),
-                Foreground = BrushFromHex(fgHex),
-                BorderBrush = BrushFromHex("#3A4763"),
+                Background = Brushes.Transparent,
+                Foreground = BrushFromHex(TextMuted),
+                BorderThickness = new Thickness(0),
+                Padding = new Thickness(2, 0, 2, 0),
+                FontSize = 10,
+                Cursor = Cursors.Hand
+            };
+        }
+
+        private Button MakeFooterLinkBtn(string text)
+        {
+            return new Button
+            {
+                Content = text,
+                Background = Brushes.Transparent,
+                Foreground = BrushFromHex(TextSecondary),
+                BorderThickness = new Thickness(0),
+                Padding = new Thickness(2, 1, 2, 1),
+                FontSize = 10.5,
+                Cursor = Cursors.Hand
+            };
+        }
+
+        private Button MakeIconBtn(string text, string tip)
+        {
+            return new Button
+            {
+                Content = text,
+                Width = 24,
+                Height = 24,
+                Background = BrushFromHex("#151923"),
+                Foreground = BrushFromHex(TextMuted),
+                BorderBrush = BrushFromHex(BorderHair),
                 BorderThickness = new Thickness(1),
                 FontSize = 11,
+                Cursor = Cursors.Hand,
+                ToolTip = tip
+            };
+        }
+
+        private Button MakeCompactBtn(string text, string bg, string fg, string border)
+        {
+            return new Button
+            {
+                Content = text,
+                Background = BrushFromHex(bg),
+                Foreground = BrushFromHex(fg),
+                BorderBrush = BrushFromHex(border),
+                BorderThickness = new Thickness(1),
+                Padding = new Thickness(8, 3, 8, 3),
+                FontSize = 10.5,
                 FontWeight = FontWeights.SemiBold,
                 Cursor = Cursors.Hand
             };
         }
 
-        private Button MakePresetButton(string label, string presetKey)
+        private Button MakeCurrencyPill(string label, string curValue)
         {
             Button btn = new Button
             {
                 Content = label,
-                Padding = new Thickness(8, 3, 8, 3),
-                Margin = new Thickness(0, 0, 5, 4),
-                Background = BrushFromHex("#1C2333"),
-                Foreground = BrushFromHex("#D6DDEA"),
-                BorderBrush = BrushFromHex("#33405C"),
+                Padding = new Thickness(6, 3, 6, 3),
+                Margin = new Thickness(3, 0, 0, 0),
+                Background = BrushFromHex(BgInput),
+                Foreground = BrushFromHex(TextMuted),
+                BorderBrush = BrushFromHex(BorderHair),
                 BorderThickness = new Thickness(1),
-                FontSize = 11,
+                FontSize = 10,
                 Cursor = Cursors.Hand
             };
-            btn.Click += delegate { ApplyPreset(presetKey); };
+            btn.Click += delegate
+            {
+                _currencyFilter = curValue;
+                RefreshRightFilterButtons();
+                ScheduleLiveLookup(180);
+            };
             return btn;
         }
 
-        public void ShowForItem(ParsedItem item, int screenX, int screenY)
+        private Button MakeFilterBoxButton(string text)
         {
-            _currentItem = item;
-            _lastLiveTradeUrl = "";
-            _lastLiveResult = null;
-            _shownAtUtc = DateTime.UtcNow;
-            RenderItemFull();
-            CaptureOverlaySnapshot();
-
-            if (!IsVisible) Show();
-            UpdateLayout();
-
-            if (item != null && !item.IsWaystone)
+            return new Button
             {
-                double catEx;
-                if (!PriceEngine.TryLookupCatalogUnitEx(item, _repo, out catEx))
-                {
-                    ScheduleLiveLookup(120);
-                }
-            }
-
-            double dpiX = 1.0, dpiY = 1.0;
-            PresentationSource src = PresentationSource.FromVisual(this);
-            if (src != null && src.CompositionTarget != null)
-            {
-                dpiX = src.CompositionTarget.TransformFromDevice.M11;
-                dpiY = src.CompositionTarget.TransformFromDevice.M22;
-            }
-
-            // Use the actual monitor under the cursor (fixes dual/multi-monitor clamping!)
-            System.Drawing.Rectangle scrWork = System.Windows.Forms.Screen.FromPoint(new System.Drawing.Point(screenX, screenY)).WorkingArea;
-            Rect workArea = new Rect(
-                scrWork.Left * dpiX,
-                scrWork.Top * dpiY,
-                scrWork.Width * dpiX,
-                scrWork.Height * dpiY);
-
-            double dipX = screenX * dpiX + 18;
-            double dipY = screenY * dpiY - 40;
-
-            double winW = ActualWidth > 0 ? ActualWidth : Width;
-            double winH = ActualHeight > 0 ? ActualHeight : 560;
-
-            if (dipX + winW > workArea.Right) dipX = screenX * dpiX - winW - 18;
-            if (dipX < workArea.Left) dipX = workArea.Left + 8;
-            if (dipY + winH > workArea.Bottom) dipY = workArea.Bottom - winH - 8;
-            if (dipY < workArea.Top) dipY = workArea.Top + 8;
-
-            Left = dipX;
-            Top = dipY;
-
-            Activate();
-            Focus();
+                Content = text,
+                Height = 25,
+                Background = BrushFromHex(BgInput),
+                Foreground = BrushFromHex(TextPrimary),
+                BorderBrush = BrushFromHex(BorderHair),
+                BorderThickness = new Thickness(1),
+                FontSize = 10.5,
+                Padding = new Thickness(6, 0, 6, 0),
+                HorizontalContentAlignment = HorizontalAlignment.Left,
+                Cursor = Cursors.Hand
+            };
         }
 
-        private void CycleSampleItem()
+        private Button MakeStatePill(string text)
         {
-            if (_repo.Samples == null || _repo.Samples.Count == 0) return;
-            SampleItemData s = _repo.Samples[_sampleIndex % _repo.Samples.Count];
-            _sampleIndex++;
-            ParsedItem parsed = ItemParser.Parse(s.text, _repo.ModWeights, _repo.Waystones, _repo.GetEnabledWaystoneRuleSet());
-            if (parsed != null)
+            return new Button
             {
-                _currentItem = parsed;
-                _lastLiveTradeUrl = "";
-                RenderItemFull();
-                if (!parsed.IsWaystone) ScheduleLiveLookup(120);
+                Content = text,
+                Height = 24,
+                Background = BrushFromHex(BgInput),
+                Foreground = BrushFromHex(TextMuted),
+                BorderBrush = BrushFromHex(BorderHair),
+                BorderThickness = new Thickness(1),
+                FontSize = 10,
+                Cursor = Cursors.Hand
+            };
+        }
+
+        private Button MakeTinyStepBtn(string text)
+        {
+            return new Button
+            {
+                Content = text,
+                Width = 18,
+                Height = 18,
+                Margin = new Thickness(2, 0, 0, 0),
+                Background = BrushFromHex("#161B26"),
+                Foreground = BrushFromHex(TextSecondary),
+                BorderBrush = BrushFromHex(BorderHair),
+                BorderThickness = new Thickness(1),
+                FontSize = 10,
+                Padding = new Thickness(0),
+                Cursor = Cursors.Hand
+            };
+        }
+
+        private TextBox MakeNumericBox(string text, double width, string tip)
+        {
+            return new TextBox
+            {
+                Text = text,
+                Width = width,
+                Height = 20,
+                Background = BrushFromHex(BgInput),
+                Foreground = BrushFromHex(TextPrimary),
+                CaretBrush = BrushFromHex(AccentCyan),
+                BorderBrush = BrushFromHex("#2A3244"),
+                BorderThickness = new Thickness(1),
+                FontSize = 10.5,
+                HorizontalContentAlignment = HorizontalAlignment.Right,
+                VerticalContentAlignment = VerticalAlignment.Center,
+                Padding = new Thickness(3, 0, 4, 0),
+                ToolTip = tip
+            };
+        }
+
+        private static bool? CycleTriState(bool? cur)
+        {
+            if (!cur.HasValue) return true;
+            if (cur.Value) return false;
+            return null;
+        }
+
+        private void SetStatus(string dotHex, string msg)
+        {
+            if (_statusDot != null) _statusDot.Background = BrushFromHex(dotHex);
+            if (_footerStatusText != null) _footerStatusText.Text = msg;
+        }
+
+        private void RefreshRightFilterButtons()
+        {
+            if (_btnTradeMode != null)
+            {
+                _btnTradeMode.Content = _instantBuyoutOnly ? "즉시 구입만 ▾" : "즉시+직거래 ▾";
+                _btnTradeMode.Foreground = BrushFromHex(_instantBuyoutOnly ? AccentGreen : TextPrimary);
+                _btnTradeMode.BorderBrush = BrushFromHex(_instantBuyoutOnly ? "#245C3A" : BorderHair);
+            }
+            StyleCurPill(_btnCurAll, _currencyFilter == "");
+            StyleCurPill(_btnCurEx, _currencyFilter == "exalted");
+            StyleCurPill(_btnCurChaos, _currencyFilter == "chaos");
+            StyleCurPill(_btnCurDiv, _currencyFilter == "divine");
+        }
+
+        private void StyleCurPill(Button btn, bool active)
+        {
+            if (btn == null) return;
+            btn.Background = BrushFromHex(active ? "#12263A" : BgInput);
+            btn.Foreground = BrushFromHex(active ? AccentCyan : TextMuted);
+            btn.BorderBrush = BrushFromHex(active ? "#2B6A96" : BorderHair);
+        }
+
+        private void RefreshBasicFilterLabels()
+        {
+            if (_btnBaseMode != null)
+            {
+                string baseLbl = _exactBase && _currentItem != null && !string.IsNullOrEmpty(_currentItem.BaseType)
+                    ? ("베이스: " + _currentItem.BaseType)
+                    : "모든 베이스";
+                _btnBaseMode.Content = baseLbl;
+                _btnBaseMode.Foreground = BrushFromHex(_exactBase ? AccentCyan : TextPrimary);
+                _btnBaseMode.BorderBrush = BrushFromHex(_exactBase ? "#2B6A96" : BorderHair);
+            }
+            if (_btnRarityMode != null)
+            {
+                string rLbl = _rarityMode == "unique" ? "희귀도: 고유"
+                    : (_rarityMode == "rare" ? "희귀도: 희귀"
+                    : (_rarityMode == "any" ? "희귀도: 모두" : "희귀도: 비고유"));
+                _btnRarityMode.Content = rLbl;
+            }
+            if (_runeSocketText != null)
+            {
+                _runeSocketText.Text = _minRuneSockets > 0 ? ("룬 홈 " + _minRuneSockets + "+") : "룬 홈: 무관";
+                _runeSocketText.Foreground = BrushFromHex(_minRuneSockets > 0 ? AccentPurple : TextSecondary);
+            }
+            StyleStatePill(_btnCorrupted, _filterCorrupted, "타락 무관", "타락만", "타락 아님", AccentRed);
+            StyleStatePill(_btnFractured, _filterFractured, "분열 무관", "분열만", "분열 아님", "#D4A359");
+            StyleStatePill(_btnDesecrated, _filterDesecrated, "훼손 무관", "훼손됨", "훼손 아님", AccentPurple);
+            StyleStatePill(_btnMirrored, _filterMirrored, "복제 무관", "복제만", "복제 아님", AccentCyan);
+        }
+
+        private void StyleStatePill(Button btn, bool? val, string lblAny, string lblTrue, string lblFalse, string activeColor)
+        {
+            if (btn == null) return;
+            if (!val.HasValue)
+            {
+                btn.Content = lblAny;
+                btn.Background = BrushFromHex(BgInput);
+                btn.Foreground = BrushFromHex(TextMuted);
+                btn.BorderBrush = BrushFromHex(BorderHair);
+            }
+            else if (val.Value)
+            {
+                btn.Content = "● " + lblTrue;
+                btn.Background = BrushFromHex("#1D192B");
+                btn.Foreground = BrushFromHex(activeColor);
+                btn.BorderBrush = BrushFromHex(activeColor);
+            }
+            else
+            {
+                btn.Content = "○ " + lblFalse;
+                btn.Background = BrushFromHex("#131A26");
+                btn.Foreground = BrushFromHex(TextSecondary);
+                btn.BorderBrush = BrushFromHex("#3A4760");
             }
         }
 
@@ -619,7 +1273,7 @@ namespace ExilePulse
 
         private void CycleActiveLeague()
         {
-            List<KeyValuePair<string, string>> leagues = PriceEngine.GetAvailableLeagues(true);
+            List<KeyValuePair<string, string>> leagues = PriceEngine.GetAvailableLeagues(true, false);
             if (leagues == null || leagues.Count == 0) return;
             string cur = _repo.GetActiveLeague();
             int idx = 0;
@@ -638,17 +1292,1105 @@ namespace ExilePulse
                 _repo.SavePrefs(_repo.Prefs);
             }
             RefreshLeagueButtonLabel();
-            _footerStatusText.Text = "리그 전환됨 → " + leagues[idx].Value + " (" + nextId + ") · 재조회 중...";
-            _footerStatusText.Foreground = BrushFromHex("#F3CF82");
-            ScheduleLiveLookup(120);
+            SetStatus(AccentGold, "리그 전환 → " + leagues[idx].Value + " · 재조회 중...");
+            ScheduleLiveLookup(100);
+        }
+
+        private static int? ParseOptionalInt(TextBox tb)
+        {
+            if (tb == null || string.IsNullOrWhiteSpace(tb.Text)) return null;
+            int v;
+            if (int.TryParse(tb.Text.Trim(), NumberStyles.Integer, CultureInfo.InvariantCulture, out v) && v > 0)
+                return v;
+            return null;
+        }
+
+        private TradeSearchOptions BuildCurrentSearchOptions()
+        {
+            TradeSearchOptions opts = new TradeSearchOptions();
+            opts.ExactBase = _exactBase;
+            opts.InstantBuyoutOnly = _instantBuyoutOnly;
+            opts.CurrencyFilter = _currencyFilter ?? "";
+            opts.RarityOverride = _rarityMode;
+            opts.MinIlvl = ParseOptionalInt(_ilvlMinBox);
+            opts.MaxIlvl = ParseOptionalInt(_ilvlMaxBox);
+            opts.MinQuality = ParseOptionalInt(_qualMinBox);
+            opts.MinRuneSockets = _minRuneSockets > 0 ? (int?)_minRuneSockets : null;
+
+            if (_useArmour && _minArmour > 0) opts.MinArmour = _minArmour;
+            if (_useEvasion && _minEvasion > 0) opts.MinEvasion = _minEvasion;
+            if (_useEnergyShield && _minEnergyShield > 0) opts.MinEnergyShield = _minEnergyShield;
+            if (_useDps && _minDps > 0) opts.MinDps = _minDps;
+
+            opts.Corrupted = _filterCorrupted;
+            opts.Fractured = _filterFractured;
+            opts.Desecrated = _filterDesecrated;
+            opts.Mirrored = _filterMirrored;
+
+            opts.UsePseudoManualControl = true;
+            opts.UsePseudoEleRes = _hasEleResPseudo && _useEleResPseudo;
+            opts.MinPseudoEleRes = _minEleResPseudo;
+            opts.UsePseudoLife = _hasLifePseudo && _useLifePseudo;
+            opts.MinPseudoLife = _minLifePseudo;
+            return opts;
+        }
+
+        private void OpenTradeSite(bool forceEnglish)
+        {
+            if (_currentItem == null) return;
+            ParsedItem itemSnap = _currentItem;
+            TradeSearchOptions optsSnap = BuildCurrentSearchOptions();
+            string lg = _repo.GetActiveLeague();
+            SetStatus(AccentCyan, forceEnglish ? "영문 공식 거래소 여는 중..." : "현재 필터 조건으로 한국 거래소 여는 중...");
+
+            System.Threading.ThreadPool.QueueUserWorkItem(delegate
+            {
+                string directUrl = PriceEngine.BuildDirectTradeUrl(itemSnap, lg, optsSnap, true, forceEnglish);
+                OpenUrl(directUrl);
+            });
+        }
+
+        public void ShowForItem(ParsedItem item, int screenX, int screenY)
+        {
+            if (item == null) return;
+            _currentItem = item;
+            _suppressEvents = true;
+
+            // Reset per-item filters sensibly
+            _exactBase = false;
+            _filterCorrupted = null;
+            _filterFractured = null;
+            _filterDesecrated = null;
+            _filterMirrored = null;
+            _minRuneSockets = 0;
+            _rarityMode = (item.Rarity == "Unique") ? "unique" : ((item.Rarity == "Currency" || item.Rarity == "Normal") ? "any" : "nonunique");
+            if (_ilvlMinBox != null) _ilvlMinBox.Text = "";
+            if (_ilvlMaxBox != null) _ilvlMaxBox.Text = "";
+            if (_qualMinBox != null) _qualMinBox.Text = "";
+
+            // Base stats init (auto-enable DPS on high-DPS rare weapons, keep Armour/ES/EV unchecked by default for broader matches)
+            _minArmour = item.Armour;
+            _minEvasion = item.Evasion;
+            _minEnergyShield = item.EnergyShield;
+            _minDps = item.Dps;
+            _useArmour = false;
+            _useEvasion = false;
+            _useEnergyShield = false;
+            _useDps = (item.Rarity != "Unique" && item.Dps >= 200);
+
+            // Compute pseudo sums (Elemental Resistance total & Maximum Life total)
+            InitPseudoSums(item);
+
+            // Layout width: 2-column for normal items, single compact column for Waystones
+            bool isWs = item.IsWaystone;
+            Width = isWs ? 500 : 824;
+            if (isWs)
+            {
+                SizeToContent = SizeToContent.Height;
+                Height = double.NaN;
+            }
+            else
+            {
+                SizeToContent = SizeToContent.Manual;
+                Height = 640;
+            }
+            _rightColumnDef.Width = isWs ? new GridLength(0) : new GridLength(350);
+            _verticalDivider.Visibility = isWs ? Visibility.Collapsed : Visibility.Visible;
+            _rightColumnGrid.Visibility = isWs ? Visibility.Collapsed : Visibility.Visible;
+            _basicFilterPanel.Visibility = isWs ? Visibility.Collapsed : Visibility.Visible;
+            _btnResearch.Visibility = isWs ? Visibility.Collapsed : Visibility.Visible;
+
+            RenderHeader(item);
+            RenderBaseStats();
+            RenderModsList();
+            if (_filtersScroll != null) _filtersScroll.ScrollToTop();
+            if (_listingsScroll != null) _listingsScroll.ScrollToTop();
+            RefreshBasicFilterLabels();
+            RefreshRightFilterButtons();
+            RefreshLeagueButtonLabel();
+
+            _allResultIds = new List<string>();
+            _loadedListings = new List<Dictionary<string, object>>();
+            _loadedExPrices = new List<double>();
+            _activeQueryId = "";
+            _activeOrigin = "";
+            _totalMatches = 0;
+            _btnLoadMore.Visibility = Visibility.Collapsed;
+
+            _suppressEvents = false;
+
+            RecalculateLocalEstimate();
+
+            // Position smartly near cursor inside current monitor work area
+            UpdateLayout();
+            double workLeft = SystemParameters.VirtualScreenLeft;
+            double workTop = SystemParameters.VirtualScreenTop;
+            double workRight = workLeft + SystemParameters.VirtualScreenWidth;
+            double workBottom = workTop + SystemParameters.VirtualScreenHeight;
+            double winW = Width;
+            double winH = Math.Min(MaxHeight, ActualHeight > 120 ? ActualHeight : 580);
+
+            double targetX = screenX + 20;
+            double targetY = screenY - 70;
+            if (targetX + winW > workRight - 12) targetX = screenX - winW - 20;
+            if (targetX < workLeft + 12) targetX = workLeft + 12;
+            if (targetY + winH > workBottom - 16) targetY = workBottom - winH - 16;
+            if (targetY < workTop + 12) targetY = workTop + 12;
+
+            Left = targetX;
+            Top = targetY;
+
+            _shownAtUtc = DateTime.UtcNow;
+            if (!IsVisible) Show();
+            Activate();
+
+            if (!isWs)
+            {
+                _liveLookupGen++;
+                double catalogUnitEx;
+                if (PriceEngine.TryLookupCatalogUnitEx(item, _repo, out catalogUnitEx))
+                {
+                    double totalEx = catalogUnitEx * Math.Max(1, item.StackSize);
+                    double divRate = (_repo.Currencies != null && _repo.Currencies.divineToExalted > 0) ? _repo.Currencies.divineToExalted : 200.0;
+                    string pMain, pSub;
+                    PriceEngine.FormatCurrency(totalEx, divRate, out pMain, out pSub);
+                    _priceSourceLabel.Text = "시세표";
+                    _priceHeroText.Text = pMain;
+                    _priceSubText.Text = pSub;
+                    _listingsTotalText.Text = item.StackSize > 1
+                        ? string.Format("개당 {0:0.#} Ex × {1:N0}개", catalogUnitEx, item.StackSize)
+                        : "poe.ninja 실시간 시세표";
+                    _lastBpoTag = BuildBpoTag(totalEx, divRate);
+                    _listingsContainer.Children.Clear();
+                    _listingsContainer.Children.Add(new TextBlock
+                    {
+                        Text = "화폐·룬·조각은 poe.ninja 환율로 즉시 계산됩니다.\n거래소 실매물 확인은 하단 [↻ 다시 검색] 또는 [거래소에서 열기]를 이용하세요.",
+                        Foreground = BrushFromHex(TextMuted),
+                        FontSize = 11,
+                        TextWrapping = TextWrapping.Wrap,
+                        Margin = new Thickness(4, 10, 4, 0)
+                    });
+                    RenderHistogram(new List<double>());
+                    SetStatus(AccentGreen, "화폐/재료 실시간 시세 표시 완료");
+                    CaptureOverlaySnapshot();
+                }
+                else
+                {
+                    RunOverlayLiveTradeLookup();
+                }
+            }
+        }
+
+        private void InitPseudoSums(ParsedItem item)
+        {
+            _hasEleResPseudo = false;
+            _useEleResPseudo = false;
+            _minEleResPseudo = 0;
+            _origEleResPseudo = 0;
+
+            _hasLifePseudo = false;
+            _useLifePseudo = false;
+            _minLifePseudo = 0;
+            _origLifePseudo = 0;
+
+            if (item == null || item.IsWaystone || item.Rarity == "Unique" || item.Rarity == "Currency" || item.Rarity == "Normal")
+                return;
+
+            double sumRes = 0;
+            int resLines = 0;
+            List<ParsedMod> resMods = new List<ParsedMod>();
+
+            double sumLife = 0;
+            List<ParsedMod> lifeMods = new List<ParsedMod>();
+
+            foreach (ParsedMod m in item.Mods)
+            {
+                if (!m.HasNumericValue || m.OriginalValue <= 0) continue;
+                string t = m.Text ?? "";
+                if (m.RuleId == "all_res" || t.IndexOf("모든 원소 저항", StringComparison.OrdinalIgnoreCase) >= 0 || t.IndexOf("all Elemental Resistances", StringComparison.OrdinalIgnoreCase) >= 0)
+                {
+                    sumRes += m.OriginalValue * 3.0;
+                    resLines++;
+                    resMods.Add(m);
+                }
+                else if (t.IndexOf("화염 저항", StringComparison.OrdinalIgnoreCase) >= 0 || t.IndexOf("Fire Resistance", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                         t.IndexOf("냉기 저항", StringComparison.OrdinalIgnoreCase) >= 0 || t.IndexOf("Cold Resistance", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                         t.IndexOf("번개 저항", StringComparison.OrdinalIgnoreCase) >= 0 || t.IndexOf("Lightning Resistance", StringComparison.OrdinalIgnoreCase) >= 0)
+                {
+                    sumRes += m.OriginalValue;
+                    resLines++;
+                    resMods.Add(m);
+                }
+
+                if (m.RuleId == "life" ||
+                    t.IndexOf("생명력 최대치", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                    t.IndexOf("최대 생명력", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                    t.IndexOf("to maximum Life", StringComparison.OrdinalIgnoreCase) >= 0)
+                {
+                    if (t.IndexOf("%", StringComparison.Ordinal) < 0)
+                    {
+                        sumLife += m.OriginalValue;
+                        lifeMods.Add(m);
+                    }
+                }
+            }
+
+            if (sumRes >= 15)
+            {
+                _hasEleResPseudo = true;
+                _origEleResPseudo = sumRes;
+                _minEleResPseudo = Math.Floor(sumRes * 0.9);
+                // Auto-enable pseudo Ele Res & uncheck individual res lines when 2+ ele res mods exist
+                if (resLines >= 2)
+                {
+                    _useEleResPseudo = true;
+                    foreach (ParsedMod rm in resMods) rm.Enabled = false;
+                }
+            }
+
+            if (sumLife >= 25)
+            {
+                _hasLifePseudo = true;
+                _origLifePseudo = sumLife;
+                _minLifePseudo = Math.Floor(sumLife * 0.9);
+                // Auto-enable pseudo Life if any flat life mod was enabled, unchecking individual flat life mod to avoid duplicate filter
+                bool anyLifeEnabled = false;
+                foreach (ParsedMod lm in lifeMods) { if (lm.Enabled) anyLifeEnabled = true; }
+                if (anyLifeEnabled)
+                {
+                    _useLifePseudo = true;
+                    foreach (ParsedMod lm in lifeMods) lm.Enabled = false;
+                }
+            }
+        }
+
+        private void RenderHeader(ParsedItem item)
+        {
+            string rarityColor = AccentGold;
+            if (item.Rarity == "Unique") rarityColor = "#EA863C";
+            else if (item.Rarity == "Magic") rarityColor = "#7CA6FF";
+            else if (item.Rarity == "Currency") rarityColor = "#D8B878";
+            else if (item.Rarity == "Normal") rarityColor = "#CBD5E1";
+
+            _rarityDot.Background = BrushFromHex(rarityColor);
+            _itemNameText.Text = item.Name;
+            _itemNameText.Foreground = BrushFromHex(rarityColor);
+            _itemBaseText.Text = (!string.IsNullOrEmpty(item.BaseType) && !string.Equals(item.BaseType, item.Name, StringComparison.OrdinalIgnoreCase))
+                ? ("·  " + item.BaseType)
+                : "";
+
+            _headerTagsPanel.Children.Clear();
+            if (item.Fractured) _headerTagsPanel.Children.Add(MakeMiniTag("분열", "#2B2214", "#D4A359"));
+            if (item.Desecrated) _headerTagsPanel.Children.Add(MakeMiniTag("훼손", "#231936", AccentPurple));
+            if (item.Corrupted) _headerTagsPanel.Children.Add(MakeMiniTag("타락", "#2E151B", AccentRed));
+            if (item.Mirrored) _headerTagsPanel.Children.Add(MakeMiniTag("복제", "#132638", AccentCyan));
+
+            _subMetaPanel.Children.Clear();
+            if (item.ItemLevel > 0) _subMetaPanel.Children.Add(MakeMetaText("iLvl ", item.ItemLevel.ToString(CultureInfo.InvariantCulture)));
+            if (item.Quality > 0) _subMetaPanel.Children.Add(MakeMetaText("퀄리티 ", "+" + item.Quality + "%"));
+            if (item.RuneSockets > 0) _subMetaPanel.Children.Add(MakeMetaText("룬 홈 ", item.RuneSockets.ToString(CultureInfo.InvariantCulture)));
+            if (item.StackSize > 1) _subMetaPanel.Children.Add(MakeMetaText("수량 ", item.StackSize.ToString("N0", CultureInfo.InvariantCulture) + "개"));
+
+            if (item.IsWaystone)
+            {
+                if (item.WaystoneTier > 0) _subMetaPanel.Children.Add(MakeMetaText("티어 ", "T" + item.WaystoneTier));
+                if (item.WaystoneDropPct > 0) _subMetaPanel.Children.Add(MakeMetaText("드랍 ", "+" + item.WaystoneDropPct + "%"));
+            }
+            else if (item.Rarity == "Rare" || item.Rarity == "Magic")
+            {
+                int maxEach = item.Rarity == "Magic" ? 1 : 3;
+                int openPre = Math.Max(0, maxEach - item.PrefixCount);
+                int openSuf = Math.Max(0, maxEach - item.SuffixCount);
+                string slotColor = (openPre > 0 || openSuf > 0) ? AccentGold : TextMuted;
+                _subMetaPanel.Children.Add(MakeMiniTag(string.Format("빈 접두 {0} · 빈 접미 {1}", openPre, openSuf), "#191E2A", slotColor));
+            }
+        }
+
+        private Border MakeMiniTag(string text, string bg, string fg)
+        {
+            Border b = new Border
+            {
+                Background = BrushFromHex(bg),
+                CornerRadius = new CornerRadius(3),
+                Padding = new Thickness(5, 1, 5, 1),
+                Margin = new Thickness(4, 0, 0, 0),
+                VerticalAlignment = VerticalAlignment.Center
+            };
+            b.Child = new TextBlock
+            {
+                Text = text,
+                Foreground = BrushFromHex(fg),
+                FontSize = 9.5,
+                FontWeight = FontWeights.SemiBold
+            };
+            return b;
+        }
+
+        private StackPanel MakeMetaText(string key, string val)
+        {
+            StackPanel sp = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 10, 0) };
+            sp.Children.Add(new TextBlock { Text = key, Foreground = BrushFromHex(TextMuted), FontSize = 10.5 });
+            sp.Children.Add(new TextBlock { Text = val, Foreground = BrushFromHex(TextPrimary), FontSize = 10.5, FontWeight = FontWeights.SemiBold });
+            return sp;
+        }
+
+        private void RenderBaseStats()
+        {
+            _baseStatsContainer.Children.Clear();
+            if (_currentItem == null || _currentItem.IsWaystone)
+            {
+                _baseStatsSection.Visibility = Visibility.Collapsed;
+                return;
+            }
+
+            int count = 0;
+            if (_currentItem.Armour > 0)
+            {
+                _baseStatsContainer.Children.Add(BuildBaseStatRow("방어도 " + _currentItem.Armour, _useArmour, _minArmour,
+                    delegate(bool chk) { _useArmour = chk; ScheduleLiveLookup(260); },
+                    delegate(int v) { _minArmour = v; if (_useArmour) ScheduleLiveLookup(420); }));
+                count++;
+            }
+            if (_currentItem.Evasion > 0)
+            {
+                _baseStatsContainer.Children.Add(BuildBaseStatRow("회피 " + _currentItem.Evasion, _useEvasion, _minEvasion,
+                    delegate(bool chk) { _useEvasion = chk; ScheduleLiveLookup(260); },
+                    delegate(int v) { _minEvasion = v; if (_useEvasion) ScheduleLiveLookup(420); }));
+                count++;
+            }
+            if (_currentItem.EnergyShield > 0)
+            {
+                _baseStatsContainer.Children.Add(BuildBaseStatRow("에너지 보호막 " + _currentItem.EnergyShield, _useEnergyShield, _minEnergyShield,
+                    delegate(bool chk) { _useEnergyShield = chk; ScheduleLiveLookup(260); },
+                    delegate(int v) { _minEnergyShield = v; if (_useEnergyShield) ScheduleLiveLookup(420); }));
+                count++;
+            }
+            if (_currentItem.Dps > 0)
+            {
+                _baseStatsContainer.Children.Add(BuildBaseStatRow("무기 DPS " + _currentItem.Dps, _useDps, _minDps,
+                    delegate(bool chk) { _useDps = chk; ScheduleLiveLookup(260); },
+                    delegate(int v) { _minDps = v; if (_useDps) ScheduleLiveLookup(420); }));
+                count++;
+            }
+
+            _baseStatsSection.Visibility = count > 0 ? Visibility.Visible : Visibility.Collapsed;
+        }
+
+        private Border BuildBaseStatRow(string label, bool isChecked, int val, Action<bool> onCheck, Action<int> onVal)
+        {
+            Border row = new Border
+            {
+                Background = BrushFromHex(isChecked ? "#171D2A" : "Transparent"),
+                CornerRadius = new CornerRadius(4),
+                Padding = new Thickness(4, 3, 4, 3),
+                Margin = new Thickness(0, 1, 0, 1)
+            };
+            Grid g = new Grid();
+            g.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            g.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            g.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+
+            CheckBox cb = new CheckBox
+            {
+                IsChecked = isChecked,
+                VerticalAlignment = VerticalAlignment.Center,
+                Margin = new Thickness(0, 0, 7, 0)
+            };
+            TextBlock lbl = new TextBlock
+            {
+                Text = label,
+                Foreground = BrushFromHex(isChecked ? TextPrimary : TextSecondary),
+                FontSize = 11.5,
+                FontWeight = isChecked ? FontWeights.SemiBold : FontWeights.Normal,
+                VerticalAlignment = VerticalAlignment.Center
+            };
+            TextBox minBox = MakeNumericBox(val.ToString(CultureInfo.InvariantCulture), 48, "최소 스탯");
+            TextBlock maxLbl = new TextBlock
+            {
+                Text = "MAX",
+                Foreground = BrushFromHex(TextMuted),
+                FontSize = 10,
+                Width = 34,
+                TextAlignment = TextAlignment.Center,
+                VerticalAlignment = VerticalAlignment.Center,
+                Margin = new Thickness(4, 0, 0, 0)
+            };
+
+            cb.Checked += delegate
+            {
+                row.Background = BrushFromHex("#171D2A");
+                lbl.Foreground = BrushFromHex(TextPrimary);
+                lbl.FontWeight = FontWeights.SemiBold;
+                if (!_suppressEvents) onCheck(true);
+            };
+            cb.Unchecked += delegate
+            {
+                row.Background = Brushes.Transparent;
+                lbl.Foreground = BrushFromHex(TextSecondary);
+                lbl.FontWeight = FontWeights.Normal;
+                if (!_suppressEvents) onCheck(false);
+            };
+            minBox.TextChanged += delegate
+            {
+                if (_suppressEvents) return;
+                int parsed;
+                if (int.TryParse(minBox.Text.Trim(), out parsed) && parsed >= 0) onVal(parsed);
+            };
+
+            Grid.SetColumn(cb, 0);
+            Grid.SetColumn(lbl, 1);
+            Grid.SetColumn(minBox, 2);
+            Grid.SetColumn(maxLbl, 3);
+            g.Children.Add(cb);
+            g.Children.Add(lbl);
+            g.Children.Add(minBox);
+            g.Children.Add(maxLbl);
+            row.Child = g;
+            return row;
+        }
+
+        private void ToggleAllBaseStats(bool enable)
+        {
+            if (_currentItem == null) return;
+            _useArmour = enable && _currentItem.Armour > 0;
+            _useEvasion = enable && _currentItem.Evasion > 0;
+            _useEnergyShield = enable && _currentItem.EnergyShield > 0;
+            _useDps = enable && _currentItem.Dps > 0;
+            RenderBaseStats();
+            ScheduleLiveLookup(220);
+        }
+
+        private void ScaleAllBaseStats(double factor)
+        {
+            if (_currentItem == null) return;
+            if (_currentItem.Armour > 0) _minArmour = (int)Math.Floor(_currentItem.Armour * factor);
+            if (_currentItem.Evasion > 0) _minEvasion = (int)Math.Floor(_currentItem.Evasion * factor);
+            if (_currentItem.EnergyShield > 0) _minEnergyShield = (int)Math.Floor(_currentItem.EnergyShield * factor);
+            if (_currentItem.Dps > 0) _minDps = (int)Math.Floor(_currentItem.Dps * factor);
+            RenderBaseStats();
+            ScheduleLiveLookup(220);
+        }
+
+        private void RenderModsList()
+        {
+            _modsContainer.Children.Clear();
+            if (_currentItem == null) return;
+
+            // 1) Pseudo (합산) rows first — crisp cyan badge just like modern pro trade UI
+            if (!_currentItem.IsWaystone)
+            {
+                if (_hasEleResPseudo)
+                {
+                    _modsContainer.Children.Add(BuildPseudoModRow(
+                        "원소 저항력 총 +" + Math.Round(_origEleResPseudo) + "%",
+                        _useEleResPseudo,
+                        _minEleResPseudo,
+                        delegate(bool chk)
+                        {
+                            _useEleResPseudo = chk;
+                            if (chk)
+                            {
+                                foreach (ParsedMod m in _currentItem.Mods)
+                                {
+                                    string t = m.Text ?? "";
+                                    if (m.RuleId == "all_res" || t.Contains("화염 저항") || t.Contains("냉기 저항") || t.Contains("번개 저항") || t.Contains("모든 원소 저항") ||
+                                        t.IndexOf("Elemental Resistances", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                                        t.IndexOf("Fire Resistance", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                                        t.IndexOf("Cold Resistance", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                                        t.IndexOf("Lightning Resistance", StringComparison.OrdinalIgnoreCase) >= 0)
+                                    {
+                                        m.Enabled = false;
+                                    }
+                                }
+                                RenderModsList();
+                            }
+                            UpdateModsCountLabel();
+                            ScheduleLiveLookup(240);
+                        },
+                        delegate(double v)
+                        {
+                            _minEleResPseudo = v;
+                            if (_useEleResPseudo) ScheduleLiveLookup(420);
+                        }));
+                }
+
+                if (_hasLifePseudo)
+                {
+                    _modsContainer.Children.Add(BuildPseudoModRow(
+                        "생명력 최대치 총 +" + Math.Round(_origLifePseudo),
+                        _useLifePseudo,
+                        _minLifePseudo,
+                        delegate(bool chk)
+                        {
+                            _useLifePseudo = chk;
+                            if (chk)
+                            {
+                                foreach (ParsedMod m in _currentItem.Mods)
+                                {
+                                    string t = m.Text ?? "";
+                                    if ((m.RuleId == "life" || t.Contains("생명력 최대치") || t.Contains("최대 생명력") || t.IndexOf("to maximum Life", StringComparison.OrdinalIgnoreCase) >= 0) && !t.Contains("%"))
+                                    {
+                                        m.Enabled = false;
+                                    }
+                                }
+                                RenderModsList();
+                            }
+                            UpdateModsCountLabel();
+                            ScheduleLiveLookup(240);
+                        },
+                        delegate(double v)
+                        {
+                            _minLifePseudo = v;
+                            if (_useLifePseudo) ScheduleLiveLookup(420);
+                        }));
+                }
+            }
+
+            if (_currentItem.Mods.Count == 0)
+            {
+                _modsContainer.Children.Add(new TextBlock
+                {
+                    Text = "표시할 속성 옵션이 없습니다 (화폐 / 일반 베이스).",
+                    Foreground = BrushFromHex(TextMuted),
+                    FontSize = 11,
+                    Margin = new Thickness(4, 6, 4, 6)
+                });
+                UpdateModsCountLabel();
+                return;
+            }
+
+            foreach (ParsedMod mod in _currentItem.Mods)
+            {
+                _modsContainer.Children.Add(BuildModRow(mod));
+            }
+
+            UpdateModsCountLabel();
+        }
+
+        private Border BuildPseudoModRow(string label, bool isChecked, double minVal, Action<bool> onCheck, Action<double> onMinChanged)
+        {
+            Border row = new Border
+            {
+                Background = BrushFromHex(isChecked ? "#142030" : "Transparent"),
+                BorderBrush = BrushFromHex(isChecked ? "#1F3B57" : "Transparent"),
+                BorderThickness = new Thickness(1),
+                CornerRadius = new CornerRadius(5),
+                Padding = new Thickness(5, 4, 5, 4),
+                Margin = new Thickness(0, 1, 0, 2)
+            };
+
+            Grid g = new Grid();
+            g.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            g.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            g.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            g.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+
+            CheckBox cb = new CheckBox { IsChecked = isChecked, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 6, 0) };
+            Border badge = new Border
+            {
+                Background = BrushFromHex("#14334D"),
+                CornerRadius = new CornerRadius(3),
+                Padding = new Thickness(5, 1, 5, 1),
+                Margin = new Thickness(0, 0, 6, 0),
+                VerticalAlignment = VerticalAlignment.Center
+            };
+            badge.Child = new TextBlock { Text = "합산", Foreground = BrushFromHex(AccentCyan), FontSize = 9.5, FontWeight = FontWeights.Bold };
+
+            TextBlock txt = new TextBlock
+            {
+                Text = label,
+                Foreground = BrushFromHex(isChecked ? "#E0F2FE" : TextSecondary),
+                FontSize = 11.5,
+                FontWeight = isChecked ? FontWeights.SemiBold : FontWeights.Normal,
+                VerticalAlignment = VerticalAlignment.Center,
+                TextTrimming = TextTrimming.CharacterEllipsis
+            };
+
+            TextBox minBox = MakeNumericBox(Math.Round(minVal).ToString(CultureInfo.InvariantCulture), 44, "최소 합산 수치");
+            TextBlock maxLbl = new TextBlock
+            {
+                Text = "MAX",
+                Foreground = BrushFromHex(TextMuted),
+                FontSize = 10,
+                Width = 36,
+                TextAlignment = TextAlignment.Center,
+                VerticalAlignment = VerticalAlignment.Center,
+                Margin = new Thickness(4, 0, 0, 0)
+            };
+
+            cb.Checked += delegate { if (!_suppressEvents) onCheck(true); };
+            cb.Unchecked += delegate { if (!_suppressEvents) onCheck(false); };
+            minBox.TextChanged += delegate
+            {
+                if (_suppressEvents) return;
+                double v;
+                if (double.TryParse(minBox.Text.Trim(), NumberStyles.Any, CultureInfo.InvariantCulture, out v) && v >= 0)
+                    onMinChanged(v);
+            };
+
+            Grid.SetColumn(cb, 0);
+            Grid.SetColumn(badge, 1);
+            Grid.SetColumn(txt, 2);
+            Grid.SetColumn(minBox, 3);
+            Grid.SetColumn(maxLbl, 4);
+            g.Children.Add(cb);
+            g.Children.Add(badge);
+            g.Children.Add(txt);
+            g.Children.Add(minBox);
+            g.Children.Add(maxLbl);
+            row.Child = g;
+            return row;
+        }
+
+        private Border BuildModRow(ParsedMod mod)
+        {
+            bool isWaystone = _currentItem != null && _currentItem.IsWaystone;
+            bool active = mod.Enabled;
+
+            string rowBg = "Transparent";
+            string rowBorder = "Transparent";
+            if (isWaystone && mod.DangerLevel == "fatal") { rowBg = "#27141A"; rowBorder = "#6E2331"; }
+            else if (isWaystone && mod.DangerLevel == "warn") { rowBg = "#261E13"; rowBorder = "#614A20"; }
+            else if (active) { rowBg = "#161C28"; rowBorder = "#232D42"; }
+
+            Border row = new Border
+            {
+                Background = BrushFromHex(rowBg),
+                BorderBrush = BrushFromHex(rowBorder),
+                BorderThickness = new Thickness(1),
+                CornerRadius = new CornerRadius(5),
+                Padding = new Thickness(5, 4, 5, 4),
+                Margin = new Thickness(0, 1, 0, 2)
+            };
+
+            StackPanel outer = new StackPanel();
+
+            Grid top = new Grid();
+            top.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto }); // checkbox
+            top.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto }); // tag pill
+            top.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) }); // text
+            top.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto }); // tier badge
+            top.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto }); // min box
+            top.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto }); // max box
+
+            CheckBox cb = new CheckBox
+            {
+                IsChecked = mod.Enabled,
+                VerticalAlignment = VerticalAlignment.Center,
+                Margin = new Thickness(0, 0, 6, 0),
+                Visibility = isWaystone ? Visibility.Collapsed : Visibility.Visible
+            };
+            Grid.SetColumn(cb, 0);
+            top.Children.Add(cb);
+
+            // Optional source pill (분열 / 훼손 / 고정 / 룬)
+            Border pill = BuildModSourcePill(mod);
+            if (pill != null)
+            {
+                Grid.SetColumn(pill, 1);
+                top.Children.Add(pill);
+            }
+
+            string textColor = active ? TextPrimary : TextSecondary;
+            if (mod.IsFractured) textColor = "#E5C07B";
+            else if (mod.IsDesecrated) textColor = "#C4B5FD";
+            else if (isWaystone && mod.DangerLevel == "fatal") textColor = AccentRed;
+            else if (isWaystone && mod.DangerLevel == "warn") textColor = AccentGold;
+
+            TextBlock modText = new TextBlock
+            {
+                Text = mod.Text,
+                Foreground = BrushFromHex(textColor),
+                FontSize = 11.2,
+                FontWeight = active ? FontWeights.Medium : FontWeights.Normal,
+                VerticalAlignment = VerticalAlignment.Center,
+                TextWrapping = TextWrapping.Wrap,
+                Margin = new Thickness(0, 0, 6, 0)
+            };
+            Grid.SetColumn(modText, 2);
+            top.Children.Add(modText);
+
+            // Tier badge (T1 ★ gold, T2 cyan, etc.)
+            if (!isWaystone && !string.IsNullOrEmpty(mod.TierLabel) && mod.TierLabel != "고정" && mod.TierLabel != "유니크" && mod.TierLabel != "-")
+            {
+                bool isT1 = mod.TierLabel == "T1";
+                bool isT2 = mod.TierLabel == "T2";
+                Border tb = new Border
+                {
+                    Background = BrushFromHex(isT1 ? "#2B2412" : (isT2 ? "#132638" : "#181E2B")),
+                    BorderBrush = BrushFromHex(isT1 ? "#705922" : "Transparent"),
+                    BorderThickness = new Thickness(1),
+                    CornerRadius = new CornerRadius(3),
+                    Padding = new Thickness(4, 1, 4, 1),
+                    Margin = new Thickness(0, 0, 5, 0),
+                    VerticalAlignment = VerticalAlignment.Center
+                };
+                tb.Child = new TextBlock
+                {
+                    Text = isT1 ? "T1 ★" : mod.TierLabel,
+                    Foreground = BrushFromHex(isT1 ? AccentGold : (isT2 ? AccentCyan : TextMuted)),
+                    FontSize = 9.5,
+                    FontWeight = FontWeights.Bold
+                };
+                Grid.SetColumn(tb, 3);
+                top.Children.Add(tb);
+            }
+            else if (isWaystone && !string.IsNullOrEmpty(mod.DangerLevel) && mod.DangerLevel != "safe")
+            {
+                Border db = new Border
+                {
+                    Background = BrushFromHex(mod.DangerLevel == "fatal" ? "#4A1822" : "#3E2F14"),
+                    CornerRadius = new CornerRadius(3),
+                    Padding = new Thickness(5, 1, 5, 1),
+                    VerticalAlignment = VerticalAlignment.Center
+                };
+                db.Child = new TextBlock
+                {
+                    Text = mod.DangerLevel == "fatal" ? "치명" : "주의",
+                    Foreground = BrushFromHex(mod.DangerLevel == "fatal" ? AccentRed : AccentGold),
+                    FontSize = 9.5,
+                    FontWeight = FontWeights.Bold
+                };
+                Grid.SetColumn(db, 3);
+                top.Children.Add(db);
+            }
+
+            TextBox minBox = null;
+            TextBox maxBox = null;
+            Slider miniSlider = null;
+
+            if (!isWaystone && mod.HasNumericValue)
+            {
+                minBox = MakeNumericBox(FormatNum(mod.MinValue), 44, "최소 수치 (비우면 조건 없음)");
+                Grid.SetColumn(minBox, 4);
+                top.Children.Add(minBox);
+
+                maxBox = MakeNumericBox(mod.MaxValue.HasValue ? FormatNum(mod.MaxValue.Value) : "MAX", 40, "최대 수치 (비우면 MAX 무제한)");
+                maxBox.Margin = new Thickness(3, 0, 0, 0);
+                if (!mod.MaxValue.HasValue)
+                {
+                    maxBox.Foreground = BrushFromHex(TextMuted);
+                    maxBox.HorizontalContentAlignment = HorizontalAlignment.Center;
+                }
+                maxBox.GotFocus += delegate
+                {
+                    if (string.Equals(maxBox.Text.Trim(), "MAX", StringComparison.OrdinalIgnoreCase))
+                    {
+                        _suppressEvents = true;
+                        maxBox.Text = "";
+                        maxBox.Foreground = BrushFromHex(TextPrimary);
+                        maxBox.HorizontalContentAlignment = HorizontalAlignment.Right;
+                        _suppressEvents = false;
+                    }
+                };
+                maxBox.LostFocus += delegate
+                {
+                    if (string.IsNullOrWhiteSpace(maxBox.Text))
+                    {
+                        _suppressEvents = true;
+                        maxBox.Text = "MAX";
+                        maxBox.Foreground = BrushFromHex(TextMuted);
+                        maxBox.HorizontalContentAlignment = HorizontalAlignment.Center;
+                        _suppressEvents = false;
+                    }
+                };
+                Grid.SetColumn(maxBox, 5);
+                top.Children.Add(maxBox);
+            }
+
+            outer.Children.Add(top);
+
+            // Slim roll range bar underneath checked numeric mods (just like screenshot's `80 ──●── 99`!)
+            Grid rangeRow = null;
+            if (!isWaystone && mod.HasNumericValue)
+            {
+                double rMin = mod.RollMin > 0 && mod.RollMax > mod.RollMin ? mod.RollMin : mod.SliderMin;
+                double rMax = mod.RollMax > rMin ? mod.RollMax : mod.SliderMax;
+                if (rMax <= rMin) rMax = rMin + 10;
+
+                rangeRow = new Grid
+                {
+                    Margin = new Thickness(22, 3, 2, 0),
+                    Visibility = mod.Enabled ? Visibility.Visible : Visibility.Collapsed
+                };
+                rangeRow.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+                rangeRow.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+                rangeRow.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+
+                rangeRow.Children.Add(new TextBlock
+                {
+                    Text = FormatNum(rMin),
+                    Foreground = BrushFromHex(TextMuted),
+                    FontSize = 9.5,
+                    VerticalAlignment = VerticalAlignment.Center,
+                    Margin = new Thickness(0, 0, 6, 0)
+                });
+
+                miniSlider = new Slider
+                {
+                    Minimum = rMin,
+                    Maximum = Math.Max(rMax, mod.MinValue),
+                    Value = Math.Max(rMin, Math.Min(Math.Max(rMax, mod.MinValue), mod.MinValue)),
+                    IsSnapToTickEnabled = true,
+                    TickFrequency = (rMax - rMin) <= 20 ? 0.5 : 1,
+                    VerticalAlignment = VerticalAlignment.Center,
+                    Height = 16
+                };
+                Grid.SetColumn(miniSlider, 1);
+                rangeRow.Children.Add(miniSlider);
+
+                TextBlock maxRollLbl = new TextBlock
+                {
+                    Text = FormatNum(rMax),
+                    Foreground = BrushFromHex(TextMuted),
+                    FontSize = 9.5,
+                    VerticalAlignment = VerticalAlignment.Center,
+                    Margin = new Thickness(6, 0, 0, 0)
+                };
+                Grid.SetColumn(maxRollLbl, 2);
+                rangeRow.Children.Add(maxRollLbl);
+                outer.Children.Add(rangeRow);
+
+                miniSlider.ValueChanged += delegate
+                {
+                    if (_suppressEvents) return;
+                    mod.MinValue = Math.Round(miniSlider.Value * 10.0) / 10.0;
+                    _suppressEvents = true;
+                    if (minBox != null) minBox.Text = FormatNum(mod.MinValue);
+                    _suppressEvents = false;
+                    RecalculateLocalEstimate();
+                    if (mod.Enabled) ScheduleLiveLookup(420);
+                };
+            }
+
+            if (minBox != null)
+            {
+                minBox.TextChanged += delegate
+                {
+                    if (_suppressEvents) return;
+                    double v;
+                    if (double.TryParse(minBox.Text.Trim(), NumberStyles.Any, CultureInfo.InvariantCulture, out v) && v >= 0)
+                    {
+                        mod.MinValue = v;
+                        if (miniSlider != null)
+                        {
+                            _suppressEvents = true;
+                            if (v > miniSlider.Maximum) miniSlider.Maximum = v;
+                            if (v < miniSlider.Minimum) miniSlider.Minimum = v;
+                            miniSlider.Value = v;
+                            _suppressEvents = false;
+                        }
+                        RecalculateLocalEstimate();
+                        if (mod.Enabled) ScheduleLiveLookup(460);
+                    }
+                };
+            }
+
+            if (maxBox != null)
+            {
+                maxBox.TextChanged += delegate
+                {
+                    if (_suppressEvents) return;
+                    string s = maxBox.Text.Trim();
+                    if (string.IsNullOrEmpty(s) || string.Equals(s, "MAX", StringComparison.OrdinalIgnoreCase))
+                    {
+                        mod.MaxValue = null;
+                        maxBox.Foreground = BrushFromHex(TextMuted);
+                    }
+                    else
+                    {
+                        double v;
+                        if (double.TryParse(s, NumberStyles.Any, CultureInfo.InvariantCulture, out v) && v > 0)
+                        {
+                            mod.MaxValue = v;
+                            maxBox.Foreground = BrushFromHex(TextPrimary);
+                        }
+                    }
+                    if (mod.Enabled) ScheduleLiveLookup(460);
+                };
+            }
+
+            cb.Checked += delegate
+            {
+                mod.Enabled = true;
+                row.Background = BrushFromHex("#161C28");
+                row.BorderBrush = BrushFromHex("#232D42");
+                if (!mod.IsFractured && !mod.IsDesecrated) modText.Foreground = BrushFromHex(TextPrimary);
+                modText.FontWeight = FontWeights.Medium;
+                if (rangeRow != null) rangeRow.Visibility = Visibility.Visible;
+                UpdateModsCountLabel();
+                RecalculateLocalEstimate();
+                if (!_suppressEvents) ScheduleLiveLookup(280);
+            };
+            cb.Unchecked += delegate
+            {
+                mod.Enabled = false;
+                row.Background = Brushes.Transparent;
+                row.BorderBrush = Brushes.Transparent;
+                if (!mod.IsFractured && !mod.IsDesecrated) modText.Foreground = BrushFromHex(TextSecondary);
+                modText.FontWeight = FontWeights.Normal;
+                if (rangeRow != null) rangeRow.Visibility = Visibility.Collapsed;
+                UpdateModsCountLabel();
+                RecalculateLocalEstimate();
+                if (!_suppressEvents) ScheduleLiveLookup(280);
+            };
+
+            row.Child = outer;
+            return row;
+        }
+
+        private Border BuildModSourcePill(ParsedMod mod)
+        {
+            string tag = null;
+            string bg = "#1A2232";
+            string fg = TextSecondary;
+            if (mod.IsFractured) { tag = "분열"; bg = "#2B2214"; fg = "#D4A359"; }
+            else if (mod.IsDesecrated) { tag = "훼손"; bg = "#231936"; fg = AccentPurple; }
+            else if (mod.IsRuneMod) { tag = "룬"; bg = "#152238"; fg = "#60A5FA"; }
+            else if (mod.IsImplicit) { tag = "고정"; bg = "#132436"; fg = AccentCyan; }
+            if (tag == null) return null;
+
+            Border b = new Border
+            {
+                Background = BrushFromHex(bg),
+                CornerRadius = new CornerRadius(3),
+                Padding = new Thickness(4, 1, 4, 1),
+                Margin = new Thickness(0, 0, 5, 0),
+                VerticalAlignment = VerticalAlignment.Center
+            };
+            b.Child = new TextBlock { Text = tag, Foreground = BrushFromHex(fg), FontSize = 9, FontWeight = FontWeights.Bold };
+            return b;
+        }
+
+        private void UpdateModsCountLabel()
+        {
+            if (_modsCountText == null || _currentItem == null) return;
+            int total = _currentItem.Mods.Count;
+            int checkedCnt = 0;
+            foreach (ParsedMod m in _currentItem.Mods) { if (m.Enabled) checkedCnt++; }
+            if (_hasEleResPseudo && _useEleResPseudo) checkedCnt++;
+            if (_hasLifePseudo && _useLifePseudo) checkedCnt++;
+            _modsCountText.Text = string.Format("{0}개 중 {1}개 선택", total, checkedCnt);
+        }
+
+        private void SelectAllMods(bool enable)
+        {
+            if (_currentItem == null) return;
+            _suppressEvents = true;
+            if (!enable)
+            {
+                _useEleResPseudo = false;
+                _useLifePseudo = false;
+            }
+            foreach (ParsedMod m in _currentItem.Mods)
+            {
+                m.Enabled = enable;
+            }
+            RenderModsList();
+            _suppressEvents = false;
+            RecalculateLocalEstimate();
+            ScheduleLiveLookup(260);
+        }
+
+        private void ScaleCheckedMods(double factor)
+        {
+            if (_currentItem == null) return;
+            _suppressEvents = true;
+            if (_hasEleResPseudo && _useEleResPseudo) _minEleResPseudo = Math.Max(1, Math.Floor(_origEleResPseudo * factor));
+            if (_hasLifePseudo && _useLifePseudo) _minLifePseudo = Math.Max(1, Math.Floor(_origLifePseudo * factor));
+            foreach (ParsedMod m in _currentItem.Mods)
+            {
+                if (m.HasNumericValue && m.OriginalValue > 0)
+                {
+                    m.MinValue = Math.Max(1, Math.Floor(m.OriginalValue * factor));
+                }
+            }
+            RenderModsList();
+            _suppressEvents = false;
+            RecalculateLocalEstimate();
+            ScheduleLiveLookup(260);
+        }
+
+        private static string FormatNum(double v)
+        {
+            if (Math.Abs(v - Math.Round(v)) < 0.05) return Math.Round(v).ToString("0", CultureInfo.InvariantCulture);
+            return v.ToString("0.0", CultureInfo.InvariantCulture);
+        }
+
+        private static string BuildBpoTag(double exVal, double divRate)
+        {
+            if (exVal >= divRate * 0.85)
+            {
+                double d = Math.Round((exVal / divRate) * 10.0) / 10.0;
+                return "~b/o " + d.ToString("0.#", CultureInfo.InvariantCulture) + " divine";
+            }
+            double e = Math.Max(1, Math.Round(exVal));
+            return "~b/o " + e.ToString("0", CultureInfo.InvariantCulture) + " exalted";
+        }
+
+        private void RecalculateLocalEstimate()
+        {
+            if (_currentItem == null) return;
+
+            if (_currentItem.IsWaystone)
+            {
+                _waystoneBanner.Visibility = Visibility.Visible;
+                _priceSourceLabel.Text = "경로석";
+                if (_currentItem.FatalDangerCount > 0)
+                {
+                    _waystoneBanner.Background = BrushFromHex("#27141A");
+                    _waystoneBanner.BorderBrush = BrushFromHex("#7B2434");
+                    _waystoneBannerTitle.Foreground = BrushFromHex(AccentRed);
+                    _waystoneBannerTitle.Text = string.Format("⛔ 치명 위험 옵션 {0}개 · 주의 {1}개 감지", _currentItem.FatalDangerCount, _currentItem.WarnDangerCount);
+                    _waystoneBannerDesc.Text = "빌드 상성상 매우 위험합니다. 리롤하거나 판매를 권장합니다.";
+                    _priceHeroText.Text = "위험";
+                    _priceHeroText.Foreground = BrushFromHex(AccentRed);
+                }
+                else if (_currentItem.WarnDangerCount > 0)
+                {
+                    _waystoneBanner.Background = BrushFromHex("#241E12");
+                    _waystoneBanner.BorderBrush = BrushFromHex("#6B5121");
+                    _waystoneBannerTitle.Foreground = BrushFromHex(AccentGold);
+                    _waystoneBannerTitle.Text = string.Format("⚠ 주의 옵션 {0}개 감지 — 방어 기제 확인", _currentItem.WarnDangerCount);
+                    _waystoneBannerDesc.Text = "치명 옵션은 없지만 피해 증폭 옵션에 주의하세요.";
+                    _priceHeroText.Text = "주의";
+                    _priceHeroText.Foreground = BrushFromHex(AccentGold);
+                }
+                else
+                {
+                    _waystoneBanner.Background = BrushFromHex("#12241C");
+                    _waystoneBanner.BorderBrush = BrushFromHex("#235D40");
+                    _waystoneBannerTitle.Foreground = BrushFromHex(AccentGreen);
+                    _waystoneBannerTitle.Text = "✅ 안전 주행 가능 — 위험 옵션 없음";
+                    _waystoneBannerDesc.Text = "바로 투입해도 안전한 경로석입니다.";
+                    _priceHeroText.Text = "안전";
+                    _priceHeroText.Foreground = BrushFromHex(AccentGreen);
+                }
+                _listingsTotalText.Text = string.Format("T{0} · 드랍 +{1}%", _currentItem.WaystoneTier, _currentItem.WaystoneDropPct);
+                _priceSubText.Text = "";
+                RenderHistogram(new List<double>());
+                return;
+            }
+
+            _waystoneBanner.Visibility = Visibility.Collapsed;
+            _priceHeroText.Foreground = BrushFromHex(TextPrimary);
+
+            PriceEvaluation eval = PriceEngine.Evaluate(_currentItem, _repo.Currencies);
+            double divRate = (_repo.Currencies != null && _repo.Currencies.divineToExalted > 0) ? _repo.Currencies.divineToExalted : 200.0;
+            _priceSourceLabel.Text = "참고가";
+            _priceHeroText.Text = eval.PrimaryText;
+            _priceSubText.Text = eval.SecondaryText;
+            _listingsTotalText.Text = "실거래소 조회 대기";
+            _lastBpoTag = BuildBpoTag(eval.EstimatedEx, divRate);
         }
 
         private void CaptureOverlaySnapshot()
         {
             if (_currentItem == null) return;
             string lg = _repo.GetActiveLeague();
-            bool exactB = _exactBaseCheck != null && _exactBaseCheck.IsChecked == true;
-            bool secOnly = _securableCheck != null && _securableCheck.IsChecked == true;
+            TradeSearchOptions opts = BuildCurrentSearchOptions();
 
             List<Dictionary<string, object>> modStates = new List<Dictionary<string, object>>();
             for (int i = 0; i < _currentItem.Mods.Count; i++)
@@ -664,14 +2406,14 @@ namespace ExilePulse
 
             string url = !string.IsNullOrEmpty(_lastLiveTradeUrl)
                 ? _lastLiveTradeUrl
-                : PriceEngine.BuildDirectTradeUrl(_currentItem, lg, exactB, secOnly, false);
+                : PriceEngine.BuildDirectTradeUrl(_currentItem, lg, opts, false, false);
 
             Dictionary<string, object> snap = new Dictionary<string, object>();
             snap["ok"] = true;
             snap["league"] = lg;
             snap["rawText"] = _currentItem.RawText ?? "";
-            snap["exactBase"] = exactB;
-            snap["securableOnly"] = secOnly;
+            snap["exactBase"] = _exactBase;
+            snap["securableOnly"] = _instantBuyoutOnly;
             snap["tradeUrl"] = url;
             snap["mods"] = modStates;
             snap["liveResult"] = _lastLiveResult;
@@ -698,33 +2440,37 @@ namespace ExilePulse
         {
             if (_currentItem == null || _currentItem.IsWaystone) return;
             ParsedItem snapshot = _currentItem;
+            TradeSearchOptions optsSnap = BuildCurrentSearchOptions();
             int myGen = ++_liveLookupGen;
-            bool exactBase = _exactBaseCheck != null && _exactBaseCheck.IsChecked == true;
-            bool securableOnly = _securableCheck != null && _securableCheck.IsChecked == true;
             bool isKr = PriceEngine.IsKoreanItem(snapshot);
             string league = _repo.GetActiveLeague();
             string leagueKo = PriceEngine.GetLeagueDisplayLabel(league);
             CurrenciesData curData = _repo.Currencies;
 
             RefreshLeagueButtonLabel();
-            _priceModeLabel.Text = isKr ? (leagueKo + " 조회 중...") : "공식 거래소 조회 중...";
-            _priceModeLabel.Foreground = BrushFromHex("#67D3F5");
-            _footerStatusText.Text = string.Format("poe.kakaogames.com [{0}] 실시간 매물 조회 중...", leagueKo);
-            _footerStatusText.Foreground = BrushFromHex("#67D3F5");
+            _priceSourceLabel.Text = "조회 중";
+            SetStatus(AccentCyan, string.Format("[{0}] 실시간 거래소 매물 조회 중...", leagueKo));
+            _btnLoadMore.Visibility = Visibility.Collapsed;
+            _listingsContainer.Children.Clear();
+            _listingsContainer.Children.Add(new TextBlock
+            {
+                Text = "공식 거래소(poe.kakaogames.com) 실시간 매물 불러오는 중...",
+                Foreground = BrushFromHex(TextMuted),
+                FontSize = 11,
+                Margin = new Thickness(4, 14, 4, 0)
+            });
 
             System.Threading.ThreadPool.QueueUserWorkItem(delegate
             {
-                Dictionary<string, object> payload = PriceEngine.BuildTradeSearchPayload(snapshot, true, exactBase, securableOnly);
+                Dictionary<string, object> payload = PriceEngine.BuildTradeSearchPayload(snapshot, true, optsSnap);
                 Dictionary<string, object> res = PriceEngine.QueryOfficialTradeApi(league, payload, curData, isKr);
 
                 Dispatcher.BeginInvoke((Action)delegate
                 {
-                    if (myGen != _liveLookupGen) return; // Stale request ignored
+                    if (myGen != _liveLookupGen) return;
 
                     if (res != null && res.ContainsKey("tradeUrl"))
-                    {
                         _lastLiveTradeUrl = Convert.ToString(res["tradeUrl"]);
-                    }
                     _lastLiveResult = res;
                     CaptureOverlaySnapshot();
 
@@ -732,602 +2478,580 @@ namespace ExilePulse
                     if (ok && res.ContainsKey("listings"))
                     {
                         List<Dictionary<string, object>> rows = res["listings"] as List<Dictionary<string, object>>;
-                        int total = res.ContainsKey("total") ? Convert.ToInt32(res["total"]) : 0;
-                        string originLbl = res.ContainsKey("originLabel") ? Convert.ToString(res["originLabel"]) : "공식 거래소";
+                        _totalMatches = res.ContainsKey("total") ? Convert.ToInt32(res["total"]) : 0;
+                        _allResultIds = res.ContainsKey("allIds") ? (res["allIds"] as List<string> ?? new List<string>()) : new List<string>();
+                        _activeQueryId = res.ContainsKey("queryId") ? Convert.ToString(res["queryId"]) : "";
+                        _activeOrigin = res.ContainsKey("origin") ? Convert.ToString(res["origin"]) : PriceEngine.GetTradeOrigin(isKr);
+                        _loadedListings = rows != null ? new List<Dictionary<string, object>>(rows) : new List<Dictionary<string, object>>();
+                        _loadedExPrices = res.ContainsKey("exPrices") && res["exPrices"] is List<double>
+                            ? new List<double>((List<double>)res["exPrices"])
+                            : new List<double>();
 
-                        _listingsContainer.Children.Clear();
-                        if (rows != null && rows.Count > 0)
+                        bool autoRelaxed = res.ContainsKey("autoRelaxed") && Convert.ToBoolean(res["autoRelaxed"]);
+
+                        if (_loadedListings.Count > 0)
                         {
-                            // Update Hero Price with REAL live market median!
-                            if (res.ContainsKey("primaryText"))
-                            {
-                                string pMain = Convert.ToString(res["primaryText"]);
-                                _priceHeroText.Text = pMain;
-                                _priceSubText.Text = res.ContainsKey("secondaryText") ? Convert.ToString(res["secondaryText"]) : "";
-                                _priceRangeText.Text = res.ContainsKey("rangeText") ? Convert.ToString(res["rangeText"]) : "";
-                                _priceModeLabel.Text = "✓ " + originLbl;
-                                _priceModeLabel.Foreground = BrushFromHex("#7AE8A8");
-                                _confidenceText.Text = string.Format("총 {0:N0}건", total);
-                                _confidenceText.Foreground = BrushFromHex("#7AE8A8");
-
-                                if (pMain.EndsWith("Div"))
-                                    _lastBpoTag = "~b/o " + pMain.Replace(" Div", "").Trim() + " divine";
-                                else if (res.ContainsKey("medianEx"))
-                                    _lastBpoTag = "~b/o " + Math.Max(1, Math.Round(Convert.ToDouble(res["medianEx"]))).ToString(CultureInfo.InvariantCulture) + " exalted";
-                            }
-
-                            int count = Math.Min(6, rows.Count);
-                            for (int i = 0; i < count; i++)
-                            {
-                                Dictionary<string, object> r = rows[i];
-                                Grid row = new Grid { Margin = new Thickness(0, 2, 0, 2) };
-                                row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(82) });
-                                row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-                                row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(56) });
-
-                                TextBlock pTxt = new TextBlock { Text = Convert.ToString(r["priceText"]), Foreground = BrushFromHex("#7AE8A8"), FontWeight = FontWeights.Bold, FontSize = 11.5 };
-                                TextBlock sTxt = new TextBlock { Text = Convert.ToString(r["summary"]), Foreground = BrushFromHex("#D6DDEA"), FontSize = 11, TextTrimming = TextTrimming.CharacterEllipsis };
-                                TextBlock tTxt = new TextBlock { Text = Convert.ToString(r["listedAt"]), Foreground = BrushFromHex("#8A95AC"), FontSize = 10.5, HorizontalAlignment = HorizontalAlignment.Right };
-                                Grid.SetColumn(pTxt, 0); Grid.SetColumn(sTxt, 1); Grid.SetColumn(tTxt, 2);
-                                row.Children.Add(pTxt); row.Children.Add(sTxt); row.Children.Add(tTxt);
-                                _listingsContainer.Children.Add(row);
-                            }
-                            _listingsHeaderText.Text = string.Format("실시간 {0} 최저가 매물 (상위 {1}건 / 총 {2:N0}건)", originLbl, count, total);
-                            _footerStatusText.Text = string.Format("✓ {0} 실시간 시세 반영 완료 — [한국 거래소 ↗] 클릭 시 동일 필터로 열림", originLbl);
-                            _footerStatusText.Foreground = BrushFromHex("#7AE8A8");
-                            return;
+                            UpdatePriceHeroFromLoaded(autoRelaxed);
+                            RenderLoadedListings();
+                            string hint = snapshot.Rarity == "Unique"
+                                ? string.Format("[{0}] 고유 기본 시세 · 옵션 체크 시 만옵 조회", leagueKo)
+                                : string.Format("[{0}] 실시간 {1:N0}건 완료", leagueKo, _totalMatches);
+                            SetStatus(AccentGreen, hint);
                         }
                         else
                         {
-                            _priceModeLabel.Text = "매물 0건 (참고가)";
-                            _priceModeLabel.Foreground = BrushFromHex("#DFB86B");
-                            _confidenceText.Text = "0건";
-                            _confidenceText.Foreground = BrushFromHex("#DFB86B");
+                            _priceSourceLabel.Text = "거래소";
+                            _priceHeroText.Text = "매물 0개";
+                            _priceSubText.Text = "";
+                            _listingsTotalText.Text = "일치 매물 없음";
+                            RenderHistogram(new List<double>());
+                            _listingsContainer.Children.Clear();
                             _listingsContainer.Children.Add(new TextBlock
                             {
-                                Text = "조건 일치 온라인 매물이 없습니다. 옵션 체크를 1~2개 해제하거나 [유사 -15%]를 눌러보세요.",
-                                Foreground = BrushFromHex("#DFB86B"),
+                                Text = "일치하는 매물이 0건입니다.\n왼쪽 옵션 체크를 1~2개 해제하거나 [-10%]를 눌러 조건을 완화해 보세요.",
+                                Foreground = BrushFromHex(AccentGold),
                                 FontSize = 11,
                                 TextWrapping = TextWrapping.Wrap,
-                                Margin = new Thickness(2, 4, 2, 4)
+                                Margin = new Thickness(4, 14, 4, 0)
                             });
-                            _footerStatusText.Text = "일치 매물 0건 — 옵션 조건을 완화하면 바로 재조회됩니다";
-                            _footerStatusText.Foreground = BrushFromHex("#DFB86B");
-                            return;
+                            _btnLoadMore.Visibility = Visibility.Collapsed;
+                            SetStatus(AccentGold, "일치 매물 0건 — 조건 완화 권장");
                         }
                     }
-
-                    string msg = (res != null && res.ContainsKey("message")) ? Convert.ToString(res["message"]) : "실시간 거래소 응답 지연 — 로컬 참고가 유지";
-                    _priceModeLabel.Text = "로컬 참고가";
-                    _priceModeLabel.Foreground = BrushFromHex("#DFB86B");
-                    _footerStatusText.Text = msg;
-                    _footerStatusText.Foreground = BrushFromHex("#DFB86B");
+                    else
+                    {
+                        string errMsg = (res != null && res.ContainsKey("message")) ? Convert.ToString(res["message"]) : "공식 거래소 응답 없음";
+                        _priceSourceLabel.Text = "참고가";
+                        _listingsTotalText.Text = "오프라인 참고가";
+                        RenderHistogram(new List<double>());
+                        _listingsContainer.Children.Clear();
+                        _listingsContainer.Children.Add(new TextBlock
+                        {
+                            Text = errMsg,
+                            Foreground = BrushFromHex(AccentRed),
+                            FontSize = 11,
+                            TextWrapping = TextWrapping.Wrap,
+                            Margin = new Thickness(4, 14, 4, 0)
+                        });
+                        _btnLoadMore.Visibility = Visibility.Collapsed;
+                        SetStatus(AccentRed, errMsg);
+                    }
                 });
             });
         }
 
-        private void ApplyPreset(string preset)
+        private void LoadMoreListings()
         {
-            if (_currentItem == null) return;
-            foreach (ParsedMod m in _currentItem.Mods)
+            if (_loadingMore || _allResultIds == null || _loadedListings.Count >= _allResultIds.Count) return;
+            int myGen = _liveLookupGen;
+            int startIdx = _loadedListings.Count;
+            List<string> nextIds = new List<string>();
+            for (int i = startIdx; i < _allResultIds.Count && nextIds.Count < 10; i++)
             {
-                if (preset == "smart")
-                {
-                    m.Enabled = _currentItem.Rarity == "Unique" ? m.HasNumericValue : (m.Category != "low");
-                    m.MinValue = m.OriginalValue;
-                }
-                else if (preset == "loose")
-                {
-                    m.MinValue = Math.Max(m.SliderMin, Math.Round(m.OriginalValue * 0.85 * 10.0) / 10.0);
-                }
-                else if (preset == "exact")
-                {
-                    m.MinValue = m.OriginalValue;
-                }
-                else if (preset == "high")
-                {
-                    m.MinValue = Math.Min(m.SliderMax, Math.Round(m.OriginalValue * 1.1 * 10.0) / 10.0);
-                }
-                else if (preset == "none")
-                {
-                    m.Enabled = false;
-                }
+                nextIds.Add(_allResultIds[i]);
             }
-            RenderItemFull();
-            if (!_currentItem.IsWaystone) ScheduleLiveLookup(260);
+            if (nextIds.Count == 0) return;
+
+            _loadingMore = true;
+            _btnLoadMore.Content = "추가 매물 불러오는 중...";
+            _btnLoadMore.IsEnabled = false;
+            CurrenciesData curData = _repo.Currencies;
+            string origin = _activeOrigin;
+            string qid = _activeQueryId;
+            bool isKr = _currentItem == null || PriceEngine.IsKoreanItem(_currentItem);
+
+            System.Threading.ThreadPool.QueueUserWorkItem(delegate
+            {
+                List<Dictionary<string, object>> more = null;
+                try
+                {
+                    more = PriceEngine.FetchListingBatch(origin, qid, nextIds, curData, isKr);
+                }
+                catch { }
+
+                Dispatcher.BeginInvoke((Action)delegate
+                {
+                    _loadingMore = false;
+                    _btnLoadMore.IsEnabled = true;
+                    if (myGen != _liveLookupGen) return;
+
+                    if (more != null && more.Count > 0)
+                    {
+                        foreach (Dictionary<string, object> r in more)
+                        {
+                            _loadedListings.Add(r);
+                            if (r.ContainsKey("priceEx"))
+                            {
+                                double ex = Convert.ToDouble(r["priceEx"], CultureInfo.InvariantCulture);
+                                if (ex > 0) _loadedExPrices.Add(ex);
+                            }
+                        }
+                        UpdatePriceHeroFromLoaded(false);
+                        RenderLoadedListings();
+                        SetStatus(AccentGreen, string.Format("매물 {0}건 표시 중 (총 {1:N0}건)", _loadedListings.Count, _totalMatches));
+                    }
+                    else
+                    {
+                        _btnLoadMore.Content = "추가 로딩 실패 — 다시 시도";
+                    }
+                });
+            });
         }
 
-        private void RenderItemFull()
+        private void UpdatePriceHeroFromLoaded(bool autoRelaxed)
         {
-            if (_currentItem == null) return;
+            double divRate = (_repo.Currencies != null && _repo.Currencies.divineToExalted > 0) ? _repo.Currencies.divineToExalted : 200.0;
+            _priceSourceLabel.Text = autoRelaxed ? "유사(-15%)" : "거래소";
+            _listingsTotalText.Text = string.Format("매물 {0:N0}개", _totalMatches);
 
-            string accentHex = "#E9D07A";
-            string rarityLabel = "희귀";
-            if (_currentItem.IsWaystone) { accentHex = _currentItem.FatalDangerCount > 0 ? "#F16A73" : "#58D68D"; rarityLabel = "경로석"; }
-            else if (_currentItem.Rarity == "Unique") { accentHex = "#D97732"; rarityLabel = "고유"; }
-            else if (_currentItem.Rarity == "Magic") { accentHex = "#7EA3FF"; rarityLabel = "마법"; }
-            else if (_currentItem.Rarity == "Currency") { accentHex = "#AA9E82"; rarityLabel = "화폐"; }
-            else if (_currentItem.Rarity == "Normal") { accentHex = "#C8CDD8"; rarityLabel = "일반"; }
-
-            _topAccentBar.Background = BrushFromHex(accentHex);
-            _rarityBadgeText.Text = rarityLabel;
-            _rarityBadgeText.Foreground = BrushFromHex(accentHex);
-            _itemNameText.Text = _currentItem.Name;
-            _itemBaseText.Text = (_currentItem.BaseType != _currentItem.Name)
-                ? _currentItem.BaseType
-                : (_currentItem.ItemClass ?? "");
-
-            _metaPanel.Children.Clear();
-            if (_currentItem.WaystoneTier > 0) AddMetaPill("T" + _currentItem.WaystoneTier + " 지도");
-            if (_currentItem.WaystoneDropPct > 0) AddMetaPill("드랍 +" + _currentItem.WaystoneDropPct + "%");
-            if (_currentItem.ItemLevel > 0) AddMetaPill("ilvl " + _currentItem.ItemLevel);
-            if (_currentItem.StackSize > 1) AddMetaPill("수량 ×" + _currentItem.StackSize);
-            if (_currentItem.Quality > 0) AddMetaPill("퀄 +" + _currentItem.Quality + "%");
-            if (_currentItem.Dps > 0) AddMetaPill("DPS " + _currentItem.Dps);
-            if (_currentItem.EnergyShield > 0) AddMetaPill("ES " + _currentItem.EnergyShield);
-            if (_currentItem.Armour > 0) AddMetaPill("방어 " + _currentItem.Armour);
-            if (_currentItem.Evasion > 0) AddMetaPill("회피 " + _currentItem.Evasion);
-            if (_currentItem.Corrupted) AddMetaPill("타락");
-
-            // Status Banner (Waystone Safety vs Crafting Slots)
-            if (_currentItem.IsWaystone)
+            if (_loadedExPrices.Count > 0)
             {
-                _statusBanner.Visibility = Visibility.Visible;
-                if (_currentItem.FatalDangerCount > 0)
-                {
-                    _statusBanner.Background = BrushFromHex("#3A151B");
-                    _statusBanner.BorderBrush = BrushFromHex("#F16A73");
-                    _statusBannerTitle.Foreground = BrushFromHex("#FF8E96");
-                    _statusBannerTitle.Text = string.Format("⛔ 위험 경로석 — 치명 {0}개 · 주의 {1}개 감지!", _currentItem.FatalDangerCount, _currentItem.WarnDangerCount);
-                    _statusBannerDesc.Text = "즉사/회복붕괴 옵션이 포함되어 있습니다. 빌드 내성이 없다면 리롤하거나 패스를 권장합니다.";
-                }
-                else if (_currentItem.WarnDangerCount > 0)
-                {
-                    _statusBanner.Background = BrushFromHex("#332814");
-                    _statusBanner.BorderBrush = BrushFromHex("#DFB86B");
-                    _statusBannerTitle.Foreground = BrushFromHex("#F3CF82");
-                    _statusBannerTitle.Text = string.Format("⚠ 주의 경로석 — 주의 옵션 {0}개 감지", _currentItem.WarnDangerCount);
-                    _statusBannerDesc.Text = "치명 옵션은 없으나 연소/카오스/속도 증가에 주의하세요.";
-                }
-                else
-                {
-                    _statusBanner.Background = BrushFromHex("#142C22");
-                    _statusBanner.BorderBrush = BrushFromHex("#58D68D");
-                    _statusBannerTitle.Foreground = BrushFromHex("#7AE8A8");
-                    _statusBannerTitle.Text = "✓ 안전 경로석 — 위험 옵션 없음 (쾌적 파밍 가능)";
-                    _statusBannerDesc.Text = "감지된 치명/주의 옵션이 없습니다.";
-                }
+                List<double> sorted = new List<double>(_loadedExPrices);
+                sorted.Sort();
+                double rawMed = sorted[sorted.Count / 2];
+                if (sorted.Count >= 4 && sorted[0] < rawMed * 0.45) sorted.RemoveAt(0);
+                double medianEx = sorted[sorted.Count / 2];
 
-                _priceBox.Visibility = Visibility.Collapsed;
-                _presetPanel.Visibility = Visibility.Collapsed;
-                _listingsHeaderText.Visibility = Visibility.Collapsed;
-                _listingsBorder.Visibility = Visibility.Collapsed;
-
-                _modsContainer.Children.Clear();
-                foreach (ParsedMod mod in _currentItem.Mods)
-                {
-                    _modsContainer.Children.Add(BuildWaystoneModRow(mod));
-                }
-                return;
+                string pMain, pSub;
+                PriceEngine.FormatCurrency(medianEx, divRate, out pMain, out pSub);
+                _priceHeroText.Text = pMain;
+                _priceSubText.Text = pSub;
+                _lastBpoTag = BuildBpoTag(medianEx, divRate);
             }
 
-            // Equipment Mode
-            _priceBox.Visibility = Visibility.Visible;
-            _presetPanel.Visibility = Visibility.Visible;
-            _listingsHeaderText.Visibility = Visibility.Visible;
-            _listingsBorder.Visibility = Visibility.Visible;
+            RenderHistogram(_loadedExPrices);
+        }
 
-            if (_currentItem.Rarity == "Unique")
+        private void RenderHistogram(List<double> pricesEx)
+        {
+            _histogramGrid.Children.Clear();
+            _histogramGrid.ColumnDefinitions.Clear();
+            if (pricesEx == null || pricesEx.Count < 2) return;
+
+            double divRate = (_repo.Currencies != null && _repo.Currencies.divineToExalted > 0) ? _repo.Currencies.divineToExalted : 200.0;
+            List<double> vals = new List<double>();
+            foreach (double p in pricesEx) { if (p > 0) vals.Add(p); }
+            if (vals.Count < 2) return;
+            vals.Sort();
+
+            bool useDiv = vals[vals.Count / 2] >= divRate * 0.85;
+            List<double> displayVals = new List<double>();
+            foreach (double v in vals) displayVals.Add(useDiv ? (v / divRate) : v);
+
+            double minV = displayVals[0];
+            double maxV = displayVals[displayVals.Count - 1];
+            int bucketCount = 6;
+            int[] counts = new int[bucketCount];
+            double[] bucketLabels = new double[bucketCount];
+
+            if (Math.Abs(maxV - minV) < 0.01)
             {
-                _statusBanner.Visibility = Visibility.Visible;
-                _statusBanner.Background = BrushFromHex("#241B14");
-                _statusBanner.BorderBrush = BrushFromHex("#AA884422");
-                _statusBannerTitle.Foreground = BrushFromHex("#F3A96B");
-                _statusBannerTitle.Text = "고유 아이템 기본 시세 모드 (옵션 체크 시 상옵/만옵 시세 조회)";
-                _statusBannerDesc.Text = "기본값은 전체 고유 매물 기준입니다. 만옵/상옵 시세를 보려면 아래 원하는 옵션을 체크하세요!";
-            }
-            else if (!string.IsNullOrEmpty(_currentItem.CraftingHint))
-            {
-                _statusBanner.Visibility = Visibility.Visible;
-                _statusBanner.Background = BrushFromHex("#182233");
-                _statusBanner.BorderBrush = BrushFromHex("#384E73");
-                int maxSide = _currentItem.Rarity == "Magic" ? 1 : 3;
-                _statusBannerTitle.Foreground = BrushFromHex("#67D3F5");
-                _statusBannerTitle.Text = (_currentItem.Rarity == "Unique")
-                    ? "크래프팅 / 재굴림 정보"
-                    : string.Format("크래프팅 슬롯 — 접두 {0}/{2} · 접미 {1}/{2}", _currentItem.PrefixCount, _currentItem.SuffixCount, maxSide);
-                _statusBannerDesc.Text = _currentItem.CraftingHint;
+                counts[2] = displayVals.Count;
+                for (int i = 0; i < bucketCount; i++) bucketLabels[i] = minV;
             }
             else
             {
-                _statusBanner.Visibility = Visibility.Collapsed;
-            }
-
-            _modsContainer.Children.Clear();
-            _impactLabels.Clear();
-
-            // Instant 0ms live poe.ninja pricing for Currencies, Socketables, Runes, Soul Cores, Omens & Fragments!
-            double catUnitEx;
-            if (PriceEngine.TryLookupCatalogUnitEx(_currentItem, _repo, out catUnitEx))
-            {
-                double divRate = (_repo.Currencies != null && _repo.Currencies.divineToExalted > 0) ? _repo.Currencies.divineToExalted : 200.0;
-                int qty = Math.Max(1, _currentItem.StackSize);
-                double totalEx = catUnitEx * qty;
-
-                string pMain, pSub, uMain, uSub;
-                PriceEngine.FormatCurrency(totalEx, divRate, out pMain, out pSub);
-                PriceEngine.FormatCurrency(catUnitEx, divRate, out uMain, out uSub);
-
-                _presetPanel.Visibility = Visibility.Collapsed;
-                _priceHeroText.Text = pMain;
-                _priceSubText.Text = pSub;
-                _priceRangeText.Text = qty > 1
-                    ? string.Format(CultureInfo.InvariantCulture, "개당 {0} × {1}개 = 총 {2:N1} Ex (1 Div = {3:0.#} Ex)", uMain, qty, totalEx, divRate)
-                    : string.Format(CultureInfo.InvariantCulture, "개당 기준가 {0} (실시간 환율 1 Div = {1:0.#} Ex)", uMain, divRate);
-                _priceModeLabel.Text = "✓ 실시간 환율 시세";
-                _priceModeLabel.Foreground = BrushFromHex("#7AE8A8");
-                _confidenceText.Text = qty > 1 ? ("×" + qty + " 합산") : "즉시 계산";
-                _confidenceText.Foreground = BrushFromHex("#7AE8A8");
-
-                _lastBpoTag = totalEx >= divRate * 0.85
-                    ? ("~b/o " + Math.Round(totalEx / divRate, 2).ToString(CultureInfo.InvariantCulture) + " divine")
-                    : ("~b/o " + Math.Max(1, Math.Round(totalEx)).ToString(CultureInfo.InvariantCulture) + " exalted");
-
-                _listingsHeaderText.Text = "화폐 · 소모품 즉시 환산 정보";
-                _listingsContainer.Children.Clear();
-                _listingsContainer.Children.Add(new TextBlock
+                double step = (maxV - minV) / bucketCount;
+                for (int i = 0; i < bucketCount; i++) bucketLabels[i] = minV + step * i;
+                foreach (double dv in displayVals)
                 {
-                    Text = string.Format("• 6시간 주기 자동 갱신 시세 반영 완료 ({0})\n• 필요 시 하단 [실시간 재조회] 또는 [한국 거래소 ↗]로 개별 매물 확인 가능",
-                        (_repo.Manifest != null && !string.IsNullOrEmpty(_repo.Manifest.updatedAt)) ? _repo.Manifest.updatedAt : "최신"),
-                    Foreground = BrushFromHex("#C5D0E6"),
-                    FontSize = 11,
-                    TextWrapping = TextWrapping.Wrap,
-                    Margin = new Thickness(2, 3, 2, 3)
-                });
-                _footerStatusText.Text = "✓ 화폐/소모품 실시간 환산 완료 — [~b/o 복사]로 바로 가격 등록 가능";
-                _footerStatusText.Foreground = BrushFromHex("#7AE8A8");
-                return;
+                    int b = (int)Math.Floor((dv - minV) / step);
+                    if (b >= bucketCount) b = bucketCount - 1;
+                    if (b < 0) b = 0;
+                    counts[b]++;
+                }
             }
 
-            PriceEvaluation eval = PriceEngine.Evaluate(_currentItem, _repo.Currencies);
-            foreach (ParsedMod mod in _currentItem.Mods)
+            int maxCount = 1;
+            int peakIdx = 0;
+            for (int i = 0; i < bucketCount; i++)
             {
-                _modsContainer.Children.Add(BuildModRow(mod, eval));
+                if (counts[i] > maxCount) { maxCount = counts[i]; peakIdx = i; }
             }
-            UpdatePriceDisplay(eval);
+
+            for (int i = 0; i < bucketCount; i++)
+            {
+                _histogramGrid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+
+                Grid col = new Grid { Margin = new Thickness(2, 0, 2, 0) };
+                col.RowDefinitions.Add(new RowDefinition { Height = new GridLength(13) });
+                col.RowDefinitions.Add(new RowDefinition { Height = new GridLength(24) });
+                col.RowDefinitions.Add(new RowDefinition { Height = new GridLength(14) });
+
+                TextBlock cntTxt = new TextBlock
+                {
+                    Text = counts[i] > 0 ? counts[i].ToString(CultureInfo.InvariantCulture) : "",
+                    Foreground = BrushFromHex(i == peakIdx ? AccentCyan : TextMuted),
+                    FontSize = 9.5,
+                    FontWeight = i == peakIdx ? FontWeights.Bold : FontWeights.Normal,
+                    HorizontalAlignment = HorizontalAlignment.Center
+                };
+                Grid.SetRow(cntTxt, 0);
+                col.Children.Add(cntTxt);
+
+                double barH = counts[i] > 0 ? Math.Max(4, (counts[i] / (double)maxCount) * 22.0) : 2;
+                Border bar = new Border
+                {
+                    Height = barH,
+                    VerticalAlignment = VerticalAlignment.Bottom,
+                    CornerRadius = new CornerRadius(2, 2, 0, 0),
+                    Background = BrushFromHex(i == peakIdx ? AccentCyan : (counts[i] > 0 ? "#2E3B52" : "#1A202D"))
+                };
+                Grid.SetRow(bar, 1);
+                col.Children.Add(bar);
+
+                string lbl = counts[i] > 0
+                    ? (bucketLabels[i] >= 100 ? Math.Round(bucketLabels[i]).ToString("0", CultureInfo.InvariantCulture) : bucketLabels[i].ToString("0.#", CultureInfo.InvariantCulture))
+                    : "";
+                TextBlock botTxt = new TextBlock
+                {
+                    Text = lbl,
+                    Foreground = BrushFromHex(i == peakIdx ? TextPrimary : TextMuted),
+                    FontSize = 9,
+                    HorizontalAlignment = HorizontalAlignment.Center,
+                    Margin = new Thickness(0, 1, 0, 0)
+                };
+                Grid.SetRow(botTxt, 2);
+                col.Children.Add(botTxt);
+
+                Grid.SetColumn(col, i);
+                _histogramGrid.Children.Add(col);
+            }
         }
 
-        private UIElement BuildWaystoneModRow(ParsedMod mod)
+        private void RenderLoadedListings()
         {
-            string bg = "#151B28";
-            string border = "#273147";
-            string badgeTxt = "안전";
-            string badgeColor = "#7AE8A8";
+            _listingsContainer.Children.Clear();
+            _rightListCountText.Text = string.Format("{0} / {1:N0}건 · 호버 시 상세", _loadedListings.Count, _totalMatches);
 
-            if (mod.DangerLevel == "fatal")
+            for (int i = 0; i < _loadedListings.Count; i++)
             {
-                bg = "#35151C";
-                border = "#F16A73";
-                badgeTxt = "치명";
-                badgeColor = "#FF8E96";
-            }
-            else if (mod.DangerLevel == "warn")
-            {
-                bg = "#2E2514";
-                border = "#DFB86B";
-                badgeTxt = "주의";
-                badgeColor = "#F3CF82";
+                Dictionary<string, object> row = _loadedListings[i];
+                _listingsContainer.Children.Add(BuildListingRow(row, i));
             }
 
+            int remaining = Math.Max(0, _allResultIds.Count - _loadedListings.Count);
+            if (remaining > 0)
+            {
+                int nextChunk = Math.Min(10, remaining);
+                int totalRem = Math.Max(remaining, _totalMatches - _loadedListings.Count);
+                _btnLoadMore.Content = string.Format("+ {0}개 더 보기 (남은 {1:N0}개)", nextChunk, totalRem);
+                _btnLoadMore.Visibility = Visibility.Visible;
+            }
+            else
+            {
+                _btnLoadMore.Visibility = Visibility.Collapsed;
+            }
+        }
+
+        private Border BuildListingRow(Dictionary<string, object> row, int index)
+        {
+            string priceText = row.ContainsKey("priceText") ? Convert.ToString(row["priceText"]) : "-";
+            string curId = row.ContainsKey("currencyId") ? Convert.ToString(row["currencyId"]).ToLowerInvariant() : "";
+            bool isInstant = row.ContainsKey("isInstant") && Convert.ToBoolean(row["isInstant"]);
+            string listedAt = row.ContainsKey("listedAt") ? Convert.ToString(row["listedAt"]) : "";
+            string seller = row.ContainsKey("seller") ? Convert.ToString(row["seller"]) : "";
+            int runeSockets = row.ContainsKey("runeSockets") ? Convert.ToInt32(row["runeSockets"]) : 0;
+            int ilvl = row.ContainsKey("ilvl") ? Convert.ToInt32(row["ilvl"]) : 0;
+            string whisper = row.ContainsKey("whisper") ? Convert.ToString(row["whisper"]) : "";
+
+            string priceColor = TextPrimary;
+            if (curId == "divine") priceColor = AccentGold;
+            else if (curId == "chaos") priceColor = "#C4B5FD";
+            else if (curId == "annul") priceColor = AccentCyan;
+            else if (curId == "mirror") priceColor = "#F472B6";
+
+            string baseBg = (index % 2 == 1) ? "#151922" : "Transparent";
             Border b = new Border
             {
-                Background = BrushFromHex(bg),
-                BorderBrush = BrushFromHex(border),
-                BorderThickness = new Thickness(1),
-                CornerRadius = new CornerRadius(6),
-                Padding = new Thickness(9, 6, 9, 6),
-                Margin = new Thickness(0, 0, 0, 6)
+                Background = BrushFromHex(baseBg),
+                BorderBrush = BrushFromHex("#1A202E"),
+                BorderThickness = new Thickness(0, 0, 0, 1),
+                CornerRadius = new CornerRadius(4),
+                Padding = new Thickness(7, 5, 7, 5),
+                Cursor = Cursors.Hand
             };
 
-            StackPanel st = new StackPanel();
-            Grid row = new Grid();
-            row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-            row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
+            Grid g = new Grid();
+            g.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto }); // price
+            g.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto }); // rune/ilvl tag
+            g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) }); // spacer
+            g.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto }); // time
+            g.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto }); // instant/direct
+            g.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(88) }); // seller
 
-            Border tag = new Border
+            TextBlock pTxt = new TextBlock
             {
-                Background = BrushFromHex("#22000000"),
-                BorderBrush = BrushFromHex(badgeColor),
-                BorderThickness = new Thickness(1),
-                CornerRadius = new CornerRadius(4),
-                Padding = new Thickness(5, 1, 5, 1),
+                Text = priceText,
+                Foreground = BrushFromHex(priceColor),
+                FontSize = 11.5,
+                FontWeight = FontWeights.Bold,
+                MinWidth = 68,
+                VerticalAlignment = VerticalAlignment.Center
+            };
+            Grid.SetColumn(pTxt, 0);
+            g.Children.Add(pTxt);
+
+            if (runeSockets > 0)
+            {
+                Border rTag = MakeMiniTag("룬" + runeSockets, "#221C35", AccentPurple);
+                Grid.SetColumn(rTag, 1);
+                g.Children.Add(rTag);
+            }
+            else if (ilvl > 0)
+            {
+                Border iTag = MakeMiniTag("i" + ilvl, "#181E2B", TextMuted);
+                Grid.SetColumn(iTag, 1);
+                g.Children.Add(iTag);
+            }
+
+            TextBlock tTxt = new TextBlock
+            {
+                Text = listedAt,
+                Foreground = BrushFromHex(TextMuted),
+                FontSize = 10,
+                Margin = new Thickness(4, 0, 6, 0),
+                VerticalAlignment = VerticalAlignment.Center
+            };
+            Grid.SetColumn(tTxt, 3);
+            g.Children.Add(tTxt);
+
+            TextBlock mTxt = new TextBlock
+            {
+                Text = isInstant ? "즉시" : "직거래",
+                Foreground = BrushFromHex(isInstant ? AccentGreen : TextMuted),
+                FontSize = 10,
+                FontWeight = isInstant ? FontWeights.SemiBold : FontWeights.Normal,
                 Margin = new Thickness(0, 0, 7, 0),
                 VerticalAlignment = VerticalAlignment.Center
             };
-            tag.Child = new TextBlock { Text = badgeTxt, Foreground = BrushFromHex(badgeColor), FontSize = 10.5, FontWeight = FontWeights.Bold };
-            Grid.SetColumn(tag, 0);
-            row.Children.Add(tag);
+            Grid.SetColumn(mTxt, 4);
+            g.Children.Add(mTxt);
 
-            TextBlock txt = new TextBlock { Text = mod.Text, Foreground = BrushFromHex("#F0F3F9"), FontSize = 12, TextWrapping = TextWrapping.Wrap };
-            Grid.SetColumn(txt, 1);
-            row.Children.Add(txt);
-            st.Children.Add(row);
-
-            if (!string.IsNullOrEmpty(mod.DangerReason))
+            TextBlock sTxt = new TextBlock
             {
-                st.Children.Add(new TextBlock
-                {
-                    Text = "↳ " + mod.DangerReason,
-                    Foreground = BrushFromHex("#C8B9BC"),
-                    FontSize = 10.5,
-                    TextWrapping = TextWrapping.Wrap,
-                    Margin = new Thickness(38, 3, 0, 0)
-                });
-            }
+                Text = seller,
+                Foreground = BrushFromHex(TextSecondary),
+                FontSize = 10,
+                TextTrimming = TextTrimming.CharacterEllipsis,
+                VerticalAlignment = VerticalAlignment.Center
+            };
+            Grid.SetColumn(sTxt, 5);
+            g.Children.Add(sTxt);
 
-            b.Child = st;
+            b.Child = g;
+
+            // Attach full PoE2-styled dark item inspection tooltip on hover!
+            ToolTip tt = new ToolTip
+            {
+                Background = Brushes.Transparent,
+                BorderThickness = new Thickness(0),
+                Padding = new Thickness(0),
+                Placement = PlacementMode.Left,
+                HorizontalOffset = -8,
+                Content = BuildListingTooltipCard(row)
+            };
+            ToolTipService.SetInitialShowDelay(b, 120);
+            ToolTipService.SetShowDuration(b, 30000);
+            b.ToolTip = tt;
+
+            b.MouseEnter += delegate { b.Background = BrushFromHex(BgHover); };
+            b.MouseLeave += delegate { b.Background = BrushFromHex(baseBg); };
+            b.MouseLeftButtonUp += delegate
+            {
+                try
+                {
+                    string copyTxt = !string.IsNullOrEmpty(whisper) ? whisper : (seller + " (" + priceText + ")");
+                    Clipboard.SetText(copyTxt);
+                    SetStatus(AccentCyan, !string.IsNullOrEmpty(whisper) ? "거래 귓속말 복사됨 (" + seller + ")" : "판매자 복사됨: " + seller);
+                }
+                catch { }
+            };
+
             return b;
         }
 
-        private void AddMetaPill(string text)
+        private Border BuildListingTooltipCard(Dictionary<string, object> row)
         {
-            Border b = new Border
+            string rarity = row.ContainsKey("rarity") ? Convert.ToString(row["rarity"]) : "Rare";
+            string itemName = row.ContainsKey("itemName") ? Convert.ToString(row["itemName"]) : "";
+            string itemType = row.ContainsKey("itemType") ? Convert.ToString(row["itemType"]) : "";
+            int ilvl = row.ContainsKey("ilvl") ? Convert.ToInt32(row["ilvl"]) : 0;
+            int runeSockets = row.ContainsKey("runeSockets") ? Convert.ToInt32(row["runeSockets"]) : 0;
+            bool corrupted = row.ContainsKey("corrupted") && Convert.ToBoolean(row["corrupted"]);
+            bool fractured = row.ContainsKey("fractured") && Convert.ToBoolean(row["fractured"]);
+            string note = row.ContainsKey("note") ? Convert.ToString(row["note"]) : "";
+            string priceText = row.ContainsKey("priceText") ? Convert.ToString(row["priceText"]) : "";
+
+            string headerColor = AccentGold;
+            if (rarity == "Unique") headerColor = "#EA863C";
+            else if (rarity == "Magic") headerColor = "#7CA6FF";
+            else if (rarity == "Currency") headerColor = "#D8B878";
+            else if (rarity == "Normal") headerColor = TextPrimary;
+
+            Border card = new Border
             {
-                Background = BrushFromHex("#222A3C"),
-                BorderBrush = BrushFromHex("#35425E"),
+                Background = BrushFromHex("#0D1017"),
+                BorderBrush = BrushFromHex("#333D52"),
                 BorderThickness = new Thickness(1),
-                CornerRadius = new CornerRadius(4),
-                Padding = new Thickness(6, 1, 6, 1),
-                Margin = new Thickness(0, 0, 5, 3)
-            };
-            b.Child = new TextBlock { Text = text, Foreground = BrushFromHex("#D6DDEA"), FontSize = 10.5 };
-            _metaPanel.Children.Add(b);
-        }
-
-        private UIElement BuildModRow(ParsedMod mod, PriceEvaluation eval)
-        {
-            Border rowBorder = new Border
-            {
-                Background = mod.Enabled ? BrushFromHex("#1A2233") : BrushFromHex("#131824"),
-                BorderBrush = mod.Enabled ? BrushFromHex("#66DFB86B") : BrushFromHex("#242D42"),
-                BorderThickness = new Thickness(1),
-                CornerRadius = new CornerRadius(6),
-                Padding = new Thickness(8, 6, 8, 6),
-                Margin = new Thickness(0, 0, 0, 6),
-                Opacity = mod.Enabled ? 1.0 : 0.6
+                CornerRadius = new CornerRadius(7),
+                Padding = new Thickness(11, 9, 11, 9),
+                Width = 285,
+                Effect = new DropShadowEffect { Color = Colors.Black, BlurRadius = 16, ShadowDepth = 3, Opacity = 0.75 }
             };
 
-            StackPanel rowStack = new StackPanel();
-            Grid topRow = new Grid();
-            topRow.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-            topRow.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-            topRow.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-            topRow.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            StackPanel sp = new StackPanel();
 
-            CheckBox cb = new CheckBox
+            // Name + Type
+            if (!string.IsNullOrEmpty(itemName))
             {
-                IsChecked = mod.Enabled,
-                VerticalAlignment = VerticalAlignment.Center,
-                Margin = new Thickness(0, 0, 6, 0)
-            };
-
-            // Affix Type + Tier badge (e.g. 접두 T1, 접미 T2, 고정)
-            string affixKo = mod.IsImplicit ? "고정" : (mod.AffixType == "prefix" ? "접두" : (mod.AffixType == "unique" ? "고유" : "접미"));
-            string badgeLabel = string.IsNullOrEmpty(mod.TierLabel) ? affixKo : (affixKo + " " + mod.TierLabel);
-            string badgeFg = "#96A0B5";
-            if (mod.TierLabel == "T1") badgeFg = "#FFD479";
-            else if (mod.TierLabel == "T2") badgeFg = "#7AE8A8";
-            else if (mod.TierLabel == "T3") badgeFg = "#67D3F5";
-
-            Border tierBadge = new Border
-            {
-                Background = BrushFromHex("#232C40"),
-                BorderBrush = BrushFromHex("#3A4866"),
-                BorderThickness = new Thickness(1),
-                CornerRadius = new CornerRadius(4),
-                Padding = new Thickness(5, 1, 5, 1),
-                Margin = new Thickness(0, 0, 6, 0),
-                VerticalAlignment = VerticalAlignment.Center
-            };
-            tierBadge.Child = new TextBlock { Text = badgeLabel, Foreground = BrushFromHex(badgeFg), FontSize = 10, FontWeight = FontWeights.Bold };
-
-            TextBlock modText = new TextBlock
-            {
-                Text = mod.Text,
-                Foreground = BrushFromHex("#EEF1F7"),
-                FontSize = 12,
-                TextWrapping = TextWrapping.Wrap,
-                VerticalAlignment = VerticalAlignment.Center
-            };
-
-            double contrib = eval.ModContributions.ContainsKey(mod.Uid) ? eval.ModContributions[mod.Uid] : 0;
-            TextBlock impactLbl = new TextBlock
-            {
-                Text = !mod.Enabled ? "제외" : (contrib > 0 ? ("+" + Math.Round(contrib) + " Ex") : "포함"),
-                Foreground = mod.Enabled ? (contrib > 0 ? BrushFromHex("#F3CF82") : BrushFromHex("#67D3F5")) : BrushFromHex("#738099"),
-                FontSize = 11.5,
-                FontWeight = FontWeights.Bold,
-                Margin = new Thickness(8, 0, 0, 0),
-                VerticalAlignment = VerticalAlignment.Center
-            };
-            _impactLabels[mod.Uid] = impactLbl;
-
-            cb.Checked += delegate
-            {
-                mod.Enabled = true;
-                rowBorder.Background = BrushFromHex("#1A2233");
-                rowBorder.BorderBrush = BrushFromHex("#66DFB86B");
-                rowBorder.Opacity = 1.0;
-                RecalculateLive();
-            };
-            cb.Unchecked += delegate
-            {
-                mod.Enabled = false;
-                rowBorder.Background = BrushFromHex("#131824");
-                rowBorder.BorderBrush = BrushFromHex("#242D42");
-                rowBorder.Opacity = 0.6;
-                RecalculateLive();
-            };
-
-            Grid.SetColumn(cb, 0);
-            Grid.SetColumn(tierBadge, 1);
-            Grid.SetColumn(modText, 2);
-            Grid.SetColumn(impactLbl, 3);
-            topRow.Children.Add(cb);
-            topRow.Children.Add(tierBadge);
-            topRow.Children.Add(modText);
-            topRow.Children.Add(impactLbl);
-            rowStack.Children.Add(topRow);
-
-            if (mod.HasNumericValue)
-            {
-                Grid sliderRow = new Grid { Margin = new Thickness(20, 5, 0, 0) };
-                sliderRow.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-                sliderRow.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
-                sliderRow.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-                sliderRow.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-
-                double step = mod.OriginalValue < 10 ? 0.5 : 1.0;
-                TextBlock valText = new TextBlock
+                sp.Children.Add(new TextBlock
                 {
-                    Text = string.Format(CultureInfo.InvariantCulture, "최소 {0} (원본 {1})", mod.MinValue, mod.OriginalValue),
-                    Foreground = BrushFromHex("#67D3F5"),
-                    FontSize = 11,
-                    FontWeight = FontWeights.SemiBold,
-                    VerticalAlignment = VerticalAlignment.Center,
-                    Margin = new Thickness(8, 0, 0, 0)
-                };
-
-                Slider slider = new Slider
+                    Text = itemName,
+                    Foreground = BrushFromHex(headerColor),
+                    FontSize = 12.5,
+                    FontWeight = FontWeights.Bold,
+                    TextWrapping = TextWrapping.Wrap
+                });
+            }
+            if (!string.IsNullOrEmpty(itemType))
+            {
+                sp.Children.Add(new TextBlock
                 {
-                    Minimum = mod.SliderMin,
-                    Maximum = mod.SliderMax,
-                    Value = Math.Max(mod.SliderMin, Math.Min(mod.SliderMax, mod.MinValue)),
-                    TickFrequency = step,
-                    IsSnapToTickEnabled = true,
-                    VerticalAlignment = VerticalAlignment.Center,
-                    Margin = new Thickness(5, 0, 5, 0)
-                };
-
-                Button minusBtn = MakeMiniButton("-", "#1F2638", "#EEF1F7");
-                Button plusBtn = MakeMiniButton("+", "#1F2638", "#EEF1F7");
-
-                Action<double> applyVal = delegate(double nv)
-                {
-                    nv = Math.Max(mod.SliderMin, Math.Min(mod.SliderMax, Math.Round(nv * 10.0) / 10.0));
-                    mod.MinValue = nv;
-                    valText.Text = string.Format(CultureInfo.InvariantCulture, "최소 {0} (원본 {1})", nv, mod.OriginalValue);
-                    if (!mod.Enabled)
-                    {
-                        mod.Enabled = true;
-                        cb.IsChecked = true;
-                    }
-                    RecalculateLive();
-                };
-
-                slider.ValueChanged += delegate(object s, RoutedPropertyChangedEventArgs<double> e)
-                {
-                    if (_suppressSliderEvents) return;
-                    applyVal(e.NewValue);
-                };
-
-                minusBtn.Click += delegate
-                {
-                    _suppressSliderEvents = true;
-                    double nv = Math.Max(mod.SliderMin, mod.MinValue - step);
-                    slider.Value = nv;
-                    _suppressSliderEvents = false;
-                    applyVal(nv);
-                };
-
-                plusBtn.Click += delegate
-                {
-                    _suppressSliderEvents = true;
-                    double nv = Math.Min(mod.SliderMax, mod.MinValue + step);
-                    slider.Value = nv;
-                    _suppressSliderEvents = false;
-                    applyVal(nv);
-                };
-
-                // Mouse wheel over numeric slider row adjusts roll min value smoothly!
-                sliderRow.MouseWheel += delegate(object s, MouseWheelEventArgs e)
-                {
-                    double deltaStep = e.Delta > 0 ? step : -step;
-                    _suppressSliderEvents = true;
-                    double nv = Math.Max(mod.SliderMin, Math.Min(mod.SliderMax, mod.MinValue + deltaStep));
-                    slider.Value = nv;
-                    _suppressSliderEvents = false;
-                    applyVal(nv);
-                    e.Handled = true;
-                };
-
-                Grid.SetColumn(minusBtn, 0);
-                Grid.SetColumn(slider, 1);
-                Grid.SetColumn(plusBtn, 2);
-                Grid.SetColumn(valText, 3);
-                sliderRow.Children.Add(minusBtn);
-                sliderRow.Children.Add(slider);
-                sliderRow.Children.Add(plusBtn);
-                sliderRow.Children.Add(valText);
-                rowStack.Children.Add(sliderRow);
+                    Text = itemType,
+                    Foreground = BrushFromHex(string.IsNullOrEmpty(itemName) ? headerColor : TextSecondary),
+                    FontSize = 11.5,
+                    FontWeight = string.IsNullOrEmpty(itemName) ? FontWeights.Bold : FontWeights.Normal,
+                    TextWrapping = TextWrapping.Wrap
+                });
             }
 
-            rowBorder.Child = rowStack;
-            return rowBorder;
-        }
-
-        private void RecalculateLive()
-        {
-            if (_currentItem == null) return;
-            PriceEvaluation eval = PriceEngine.Evaluate(_currentItem, _repo.Currencies);
-            foreach (ParsedMod m in _currentItem.Mods)
+            // Meta line
+            List<string> metaBits = new List<string>();
+            if (ilvl > 0) metaBits.Add("아이템 레벨 " + ilvl);
+            if (fractured) metaBits.Add("분열");
+            if (runeSockets > 0) metaBits.Add("룬 " + runeSockets + "개");
+            if (metaBits.Count > 0)
             {
-                if (_impactLabels.ContainsKey(m.Uid))
+                sp.Children.Add(new TextBlock
                 {
-                    double c = eval.ModContributions.ContainsKey(m.Uid) ? eval.ModContributions[m.Uid] : 0;
-                    _impactLabels[m.Uid].Text = !m.Enabled ? "제외" : (c > 0 ? ("+" + Math.Round(c) + " Ex") : "포함");
-                    _impactLabels[m.Uid].Foreground = m.Enabled ? (c > 0 ? BrushFromHex("#F3CF82") : BrushFromHex("#67D3F5")) : BrushFromHex("#738099");
+                    Text = string.Join(" · ", metaBits.ToArray()),
+                    Foreground = BrushFromHex(TextMuted),
+                    FontSize = 10,
+                    Margin = new Thickness(0, 3, 0, 0)
+                });
+            }
+
+            List<string> reqs = row.ContainsKey("requirements") ? row["requirements"] as List<string> : null;
+            if (reqs != null && reqs.Count > 0)
+            {
+                sp.Children.Add(new TextBlock
+                {
+                    Text = string.Join(" · ", reqs.ToArray()),
+                    Foreground = BrushFromHex(TextMuted),
+                    FontSize = 10,
+                    Margin = new Thickness(0, 1, 0, 0)
+                });
+            }
+
+            // Properties
+            List<string> props = row.ContainsKey("properties") ? row["properties"] as List<string> : null;
+            if (props != null && props.Count > 0)
+            {
+                sp.Children.Add(MakeTooltipDivider());
+                foreach (string pr in props)
+                {
+                    sp.Children.Add(new TextBlock
+                    {
+                        Text = pr,
+                        Foreground = BrushFromHex("#CBD5E1"),
+                        FontSize = 10.5,
+                        TextWrapping = TextWrapping.Wrap
+                    });
                 }
             }
-            UpdatePriceDisplay(eval);
-            ScheduleLiveLookup(520);
+
+            // Enchant / Rune / Implicit / Fractured / Desecrated / Explicit mods
+            List<string> ench = row.ContainsKey("enchantMods") ? row["enchantMods"] as List<string> : null;
+            List<string> runeM = row.ContainsKey("runeMods") ? row["runeMods"] as List<string> : null;
+            List<string> imp = row.ContainsKey("implicitMods") ? row["implicitMods"] as List<string> : null;
+            List<string> frac = row.ContainsKey("fracturedMods") ? row["fracturedMods"] as List<string> : null;
+            List<string> desc = row.ContainsKey("desecratedMods") ? row["desecratedMods"] as List<string> : null;
+            List<string> expl = row.ContainsKey("explicitMods") ? row["explicitMods"] as List<string> : null;
+
+            bool hasAnyMod = (ench != null && ench.Count > 0) || (runeM != null && runeM.Count > 0) ||
+                             (imp != null && imp.Count > 0) || (frac != null && frac.Count > 0) ||
+                             (desc != null && desc.Count > 0) || (expl != null && expl.Count > 0);
+
+            if (hasAnyMod)
+            {
+                sp.Children.Add(MakeTooltipDivider());
+                AppendTooltipModLines(sp, ench, "#7DD3FC");
+                AppendTooltipModLines(sp, runeM, "#C4B5FD");
+                AppendTooltipModLines(sp, imp, "#93C5FD");
+                AppendTooltipModLines(sp, frac, "#E5C07B");
+                AppendTooltipModLines(sp, desc, "#C084FC");
+                AppendTooltipModLines(sp, expl, "#A5C8FF");
+            }
+
+            if (corrupted)
+            {
+                sp.Children.Add(new TextBlock
+                {
+                    Text = "타락",
+                    Foreground = BrushFromHex(AccentRed),
+                    FontSize = 10.5,
+                    FontWeight = FontWeights.Bold,
+                    Margin = new Thickness(0, 4, 0, 0)
+                });
+            }
+
+            sp.Children.Add(MakeTooltipDivider());
+            sp.Children.Add(new TextBlock
+            {
+                Text = !string.IsNullOrEmpty(note) ? ("메모 " + note) : ("가격 " + priceText),
+                Foreground = BrushFromHex(AccentGold),
+                FontSize = 10.5,
+                FontWeight = FontWeights.SemiBold
+            });
+
+            card.Child = sp;
+            return card;
         }
 
-        private void UpdatePriceDisplay(PriceEvaluation eval)
+        private static Border MakeTooltipDivider()
         {
-            _priceHeroText.Text = eval.PrimaryText;
-            _priceSubText.Text = eval.SecondaryText;
-            _priceRangeText.Text = eval.RangeText;
-            if (_priceModeLabel != null)
+            return new Border
             {
-                _priceModeLabel.Text = "로컬 참고가";
-                _priceModeLabel.Foreground = BrushFromHex("#96A0B5");
-            }
-            _confidenceText.Text = "조회 대기";
-            _confidenceText.Foreground = BrushFromHex("#67D3F5");
+                Height = 1,
+                Background = BrushFromHex("#222A3A"),
+                Margin = new Thickness(0, 5, 0, 5)
+            };
+        }
 
-            if (eval.PrimaryText != null && eval.PrimaryText.EndsWith("Div"))
+        private static void AppendTooltipModLines(StackPanel sp, List<string> lines, string colorHex)
+        {
+            if (lines == null) return;
+            foreach (string l in lines)
             {
-                _lastBpoTag = "~b/o " + eval.PrimaryText.Replace(" Div", "").Trim() + " divine";
+                sp.Children.Add(new TextBlock
+                {
+                    Text = l,
+                    Foreground = BrushFromHex(colorHex),
+                    FontSize = 10.5,
+                    TextWrapping = TextWrapping.Wrap,
+                    Margin = new Thickness(0, 0.5, 0, 0.5)
+                });
             }
-            else
-            {
-                _lastBpoTag = "~b/o " + Math.Max(1, Math.Round(eval.EstimatedEx)).ToString(CultureInfo.InvariantCulture) + " exalted";
-            }
-
-            _listingsContainer.Children.Clear();
-            _listingsContainer.Children.Add(new TextBlock
-            {
-                Text = "한국 공식 거래소(poe.kakaogames.com) 실시간 매물을 불러오는 중입니다...",
-                Foreground = BrushFromHex("#8A95AC"),
-                FontSize = 11,
-                Margin = new Thickness(2, 4, 2, 4)
-            });
         }
 
         private static void OpenUrl(string url)
         {
-            try { Process.Start(new ProcessStartInfo(url) { UseShellExecute = true }); } catch { }
+            try
+            {
+                Process.Start(new ProcessStartInfo(url) { UseShellExecute = true });
+            }
+            catch { }
         }
     }
 }

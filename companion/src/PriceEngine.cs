@@ -292,15 +292,35 @@ namespace ExilePulse
 
         public static string BuildDirectTradeUrl(ParsedItem item, string league, bool exactBase, bool instantBuyoutOnly, bool allowLiveStatFetch)
         {
-            bool isKr = IsKoreanItem(item);
+            TradeSearchOptions opts = new TradeSearchOptions
+            {
+                ExactBase = exactBase,
+                InstantBuyoutOnly = instantBuyoutOnly
+            };
+            return BuildDirectTradeUrl(item, league, opts, allowLiveStatFetch, false);
+        }
+
+        public static string BuildDirectTradeUrl(ParsedItem item, string league, TradeSearchOptions opts, bool allowLiveStatFetch, bool forceEnglish)
+        {
+            bool isKr = !forceEnglish && IsKoreanItem(item);
             string origin = GetTradeOrigin(isKr);
             string resolvedLeague = allowLiveStatFetch ? ResolveValidLeague(league, isKr) : (string.IsNullOrEmpty(league) ? "Standard" : league);
             string lg = Uri.EscapeDataString(resolvedLeague);
             if (item != null && !item.IsWaystone)
             {
-                Dictionary<string, object> payload = BuildTradeSearchPayload(item, allowLiveStatFetch, exactBase, instantBuyoutOnly);
+                Dictionary<string, object> payload = BuildTradeSearchPayload(item, allowLiveStatFetch, opts);
                 if (payload != null && payload.ContainsKey("query"))
                 {
+                    // For English trade URL when item was Korean, strip Korean name/type so stat/category filters still open cleanly
+                    if (forceEnglish && IsKoreanItem(item))
+                    {
+                        Dictionary<string, object> q = payload["query"] as Dictionary<string, object>;
+                        if (q != null)
+                        {
+                            if (q.ContainsKey("name") && ContainsKorean(Convert.ToString(q["name"]))) q.Remove("name");
+                            if (q.ContainsKey("type") && ContainsKorean(Convert.ToString(q["type"]))) q.Remove("type");
+                        }
+                    }
                     string qid = EncodeTradeQueryId(payload["query"]);
                     if (!string.IsNullOrEmpty(qid))
                     {
@@ -419,6 +439,20 @@ namespace ExilePulse
             {
                 return sr.ReadToEnd();
             }
+        }
+
+        public static void PrewarmTradeCatalogsAsync()
+        {
+            System.Threading.ThreadPool.QueueUserWorkItem(delegate
+            {
+                try
+                {
+                    GetAvailableLeagues(true, true);
+                    EnsureItemsCatalogLoaded(true, true);
+                    EnsureStatsLoaded(true, true);
+                }
+                catch { }
+            });
         }
 
         public static List<KeyValuePair<string, string>> GetAvailableLeagues(bool isKorean)
@@ -709,11 +743,25 @@ namespace ExilePulse
 
         public static Dictionary<string, object> BuildTradeSearchPayload(ParsedItem item, bool allowLiveStatFetch)
         {
-            return BuildTradeSearchPayload(item, allowLiveStatFetch, false, false);
+            return BuildTradeSearchPayload(item, allowLiveStatFetch, new TradeSearchOptions());
         }
 
         public static Dictionary<string, object> BuildTradeSearchPayload(ParsedItem item, bool allowLiveStatFetch, bool exactBase, bool instantBuyoutOnly)
         {
+            TradeSearchOptions opts = new TradeSearchOptions
+            {
+                ExactBase = exactBase,
+                InstantBuyoutOnly = instantBuyoutOnly
+            };
+            return BuildTradeSearchPayload(item, allowLiveStatFetch, opts);
+        }
+
+        public static Dictionary<string, object> BuildTradeSearchPayload(ParsedItem item, bool allowLiveStatFetch, TradeSearchOptions opts)
+        {
+            if (opts == null) opts = new TradeSearchOptions();
+            bool exactBase = opts.ExactBase;
+            bool instantBuyoutOnly = opts.InstantBuyoutOnly;
+
             bool isKr = IsKoreanItem(item);
             if (allowLiveStatFetch)
             {
@@ -731,49 +779,73 @@ namespace ExilePulse
             List<object> statFilters = new List<object>();
             HashSet<string> seenStatIds = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
 
-            // Group Fire / Cold / Lightning / All-Res into PoE2's official pseudo_total_elemental_resistance
-            // when 2+ elemental resists are active on a rare/magic item (vastly better real market matches!)
-            double totalEleRes = 0;
-            int eleResCount = 0;
             HashSet<string> eleResUids = new HashSet<string>();
-            if (item.Rarity != "Unique")
+            bool usePseudoEleRes = false;
+
+            if (opts.UsePseudoManualControl)
             {
-                foreach (ParsedMod m in item.Mods)
+                if (opts.UsePseudoEleRes && opts.MinPseudoEleRes > 0)
                 {
-                    if (!m.Enabled || !m.HasNumericValue || m.MinValue <= 0) continue;
-                    string t = m.Text ?? "";
-                    if (m.RuleId == "all_res" || t.IndexOf("모든 원소 저항", StringComparison.OrdinalIgnoreCase) >= 0 || t.IndexOf("all Elemental Resistances", StringComparison.OrdinalIgnoreCase) >= 0)
-                    {
-                        totalEleRes += m.MinValue * 3.0;
-                        eleResCount++;
-                        eleResUids.Add(m.Uid);
-                    }
-                    else if (t.IndexOf("화염 저항", StringComparison.OrdinalIgnoreCase) >= 0 || t.IndexOf("Fire Resistance", StringComparison.OrdinalIgnoreCase) >= 0 ||
-                             t.IndexOf("냉기 저항", StringComparison.OrdinalIgnoreCase) >= 0 || t.IndexOf("Cold Resistance", StringComparison.OrdinalIgnoreCase) >= 0 ||
-                             t.IndexOf("번개 저항", StringComparison.OrdinalIgnoreCase) >= 0 || t.IndexOf("Lightning Resistance", StringComparison.OrdinalIgnoreCase) >= 0)
-                    {
-                        totalEleRes += m.MinValue;
-                        eleResCount++;
-                        eleResUids.Add(m.Uid);
-                    }
+                    Dictionary<string, object> pf = new Dictionary<string, object>();
+                    pf["id"] = "pseudo.pseudo_total_elemental_resistance";
+                    pf["value"] = new Dictionary<string, object> { { "min", Math.Floor(opts.MinPseudoEleRes) } };
+                    statFilters.Add(pf);
+                    seenStatIds.Add("pseudo.pseudo_total_elemental_resistance");
+                    usePseudoEleRes = true;
+                }
+                if (opts.UsePseudoLife && opts.MinPseudoLife > 0)
+                {
+                    Dictionary<string, object> pf = new Dictionary<string, object>();
+                    pf["id"] = "pseudo.pseudo_total_life";
+                    pf["value"] = new Dictionary<string, object> { { "min", Math.Floor(opts.MinPseudoLife) } };
+                    statFilters.Add(pf);
+                    seenStatIds.Add("pseudo.pseudo_total_life");
                 }
             }
-            bool usePseudoEleRes = (eleResCount >= 2 && totalEleRes >= 20);
-            if (usePseudoEleRes)
+            else
             {
-                Dictionary<string, object> pf = new Dictionary<string, object>();
-                pf["id"] = "pseudo.pseudo_total_elemental_resistance";
-                pf["value"] = new Dictionary<string, object> { { "min", Math.Floor(totalEleRes * 0.9) } };
-                statFilters.Add(pf);
-                seenStatIds.Add("pseudo.pseudo_total_elemental_resistance");
+                // Group Fire / Cold / Lightning / All-Res into PoE2's official pseudo_total_elemental_resistance
+                // when 2+ elemental resists are active on a rare/magic item (vastly better real market matches!)
+                double totalEleRes = 0;
+                int eleResCount = 0;
+                if (item.Rarity != "Unique")
+                {
+                    foreach (ParsedMod m in item.Mods)
+                    {
+                        if (!m.Enabled || !m.HasNumericValue || m.MinValue <= 0) continue;
+                        string t = m.Text ?? "";
+                        if (m.RuleId == "all_res" || t.IndexOf("모든 원소 저항", StringComparison.OrdinalIgnoreCase) >= 0 || t.IndexOf("all Elemental Resistances", StringComparison.OrdinalIgnoreCase) >= 0)
+                        {
+                            totalEleRes += m.MinValue * 3.0;
+                            eleResCount++;
+                            eleResUids.Add(m.Uid);
+                        }
+                        else if (t.IndexOf("화염 저항", StringComparison.OrdinalIgnoreCase) >= 0 || t.IndexOf("Fire Resistance", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                                 t.IndexOf("냉기 저항", StringComparison.OrdinalIgnoreCase) >= 0 || t.IndexOf("Cold Resistance", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                                 t.IndexOf("번개 저항", StringComparison.OrdinalIgnoreCase) >= 0 || t.IndexOf("Lightning Resistance", StringComparison.OrdinalIgnoreCase) >= 0)
+                        {
+                            totalEleRes += m.MinValue;
+                            eleResCount++;
+                            eleResUids.Add(m.Uid);
+                        }
+                    }
+                }
+                usePseudoEleRes = (eleResCount >= 2 && totalEleRes >= 20);
+                if (usePseudoEleRes)
+                {
+                    Dictionary<string, object> pf = new Dictionary<string, object>();
+                    pf["id"] = "pseudo.pseudo_total_elemental_resistance";
+                    pf["value"] = new Dictionary<string, object> { { "min", Math.Floor(totalEleRes * 0.9) } };
+                    statFilters.Add(pf);
+                    seenStatIds.Add("pseudo.pseudo_total_elemental_resistance");
+                }
             }
 
-            bool isWeaponHighDps = (item.Rarity != "Unique" && item.Dps >= 200);
+            bool isWeaponHighDps = (!opts.UsePseudoManualControl && item.Rarity != "Unique" && item.Dps >= 200);
             foreach (ParsedMod m in item.Mods)
             {
                 if (!m.Enabled) continue;
-                if (usePseudoEleRes && eleResUids.Contains(m.Uid)) continue;
-                // On high-DPS rare weapons, equipment_filters.dps already captures phys%/flat dmg/local attack speed cleanly
+                if (!opts.UsePseudoManualControl && usePseudoEleRes && eleResUids.Contains(m.Uid)) continue;
                 if (isWeaponHighDps && (m.RuleId == "phys_pct" || m.RuleId == "flat_dmg" || m.RuleId == "attack_cast_speed" || m.RuleId == "attack_speed")) continue;
 
                 string statId = ResolveTradeStatId(m, isKr, allowLiveStatFetch);
@@ -782,12 +854,16 @@ namespace ExilePulse
 
                 Dictionary<string, object> f = new Dictionary<string, object>();
                 f["id"] = statId;
+                Dictionary<string, object> val = new Dictionary<string, object>();
                 if (m.HasNumericValue && m.MinValue > 0)
                 {
-                    Dictionary<string, object> val = new Dictionary<string, object>();
                     val["min"] = Math.Round(m.MinValue * 10.0) / 10.0;
-                    f["value"] = val;
                 }
+                if (m.HasNumericValue && m.MaxValue.HasValue && m.MaxValue.Value > 0)
+                {
+                    val["max"] = Math.Round(m.MaxValue.Value * 10.0) / 10.0;
+                }
+                if (val.Count > 0) f["value"] = val;
                 statFilters.Add(f);
             }
 
@@ -816,7 +892,10 @@ namespace ExilePulse
                 {
                     query["type"] = cleanBase;
                 }
-                typeFilters["rarity"] = new Dictionary<string, object> { { "option", "unique" } };
+                if (!string.Equals(opts.RarityOverride, "any", StringComparison.OrdinalIgnoreCase))
+                {
+                    typeFilters["rarity"] = new Dictionary<string, object> { { "option", "unique" } };
+                }
             }
             else if (item.Rarity == "Currency" || item.Rarity == "Normal")
             {
@@ -841,13 +920,29 @@ namespace ExilePulse
                     query["type"] = cleanBase;
                 }
 
-                typeFilters["rarity"] = new Dictionary<string, object> { { "option", "nonunique" } };
-
-                // Only enforce ilvl when pricing crafting bases (no explicit stat filters active)
-                if (item.ItemLevel >= 80 && statFilters.Count == 0)
+                string rarityOpt = !string.IsNullOrEmpty(opts.RarityOverride) ? opts.RarityOverride : "nonunique";
+                if (!string.Equals(rarityOpt, "any", StringComparison.OrdinalIgnoreCase))
                 {
-                    typeFilters["ilvl"] = new Dictionary<string, object> { { "min", item.ItemLevel } };
+                    typeFilters["rarity"] = new Dictionary<string, object> { { "option", rarityOpt } };
                 }
+            }
+
+            // Item Level & Quality filters
+            if (opts.MinIlvl.HasValue || opts.MaxIlvl.HasValue)
+            {
+                Dictionary<string, object> ilvlDict = new Dictionary<string, object>();
+                if (opts.MinIlvl.HasValue && opts.MinIlvl.Value > 0) ilvlDict["min"] = opts.MinIlvl.Value;
+                if (opts.MaxIlvl.HasValue && opts.MaxIlvl.Value > 0) ilvlDict["max"] = opts.MaxIlvl.Value;
+                if (ilvlDict.Count > 0) typeFilters["ilvl"] = ilvlDict;
+            }
+            else if (!opts.UsePseudoManualControl && item.Rarity != "Unique" && item.Rarity != "Currency" && item.ItemLevel >= 80 && statFilters.Count == 0)
+            {
+                typeFilters["ilvl"] = new Dictionary<string, object> { { "min", item.ItemLevel } };
+            }
+
+            if (opts.MinQuality.HasValue && opts.MinQuality.Value > 0)
+            {
+                typeFilters["quality"] = new Dictionary<string, object> { { "min", opts.MinQuality.Value } };
             }
 
             Dictionary<string, object> filters = new Dictionary<string, object>();
@@ -856,16 +951,56 @@ namespace ExilePulse
                 filters["type_filters"] = new Dictionary<string, object> { { "filters", typeFilters } };
             }
 
-            // Weapon DPS filter for Rare weapons
-            if (item.Rarity != "Unique" && item.Dps >= 200 && catOpt != null && catOpt.StartsWith("weapon."))
-            {
-                Dictionary<string, object> eqFilters = new Dictionary<string, object>();
+            // Equipment base stats filters (Armour / Evasion / ES / DPS / Rune Sockets)
+            Dictionary<string, object> eqFilters = new Dictionary<string, object>();
+            if (opts.MinArmour.HasValue && opts.MinArmour.Value > 0)
+                eqFilters["ar"] = new Dictionary<string, object> { { "min", opts.MinArmour.Value } };
+            if (opts.MinEvasion.HasValue && opts.MinEvasion.Value > 0)
+                eqFilters["ev"] = new Dictionary<string, object> { { "min", opts.MinEvasion.Value } };
+            if (opts.MinEnergyShield.HasValue && opts.MinEnergyShield.Value > 0)
+                eqFilters["es"] = new Dictionary<string, object> { { "min", opts.MinEnergyShield.Value } };
+            if (opts.MinDps.HasValue && opts.MinDps.Value > 0)
+                eqFilters["dps"] = new Dictionary<string, object> { { "min", opts.MinDps.Value } };
+            else if (!opts.UsePseudoManualControl && item.Rarity != "Unique" && item.Dps >= 200 && catOpt != null && catOpt.StartsWith("weapon."))
                 eqFilters["dps"] = new Dictionary<string, object> { { "min", Math.Floor(item.Dps * 0.9) } };
+            if (opts.MinRuneSockets.HasValue && opts.MinRuneSockets.Value > 0)
+                eqFilters["rune_sockets"] = new Dictionary<string, object> { { "min", opts.MinRuneSockets.Value } };
+
+            if (eqFilters.Count > 0)
+            {
                 filters["equipment_filters"] = new Dictionary<string, object> { { "filters", eqFilters } };
             }
 
-            // Use PoE2 official Trade2 default currency mode ("Exalted Orb Equivalent" / price.option omitted)
-            // so Chaos Orb, Annul, Exalted, and Divine listings are all included and sorted accurately!
+            // State / Misc filters (Corrupted, Fractured, Desecrated, Mirrored)
+            Dictionary<string, object> miscFilters = new Dictionary<string, object>();
+            if (opts.Corrupted.HasValue)
+                miscFilters["corrupted"] = new Dictionary<string, object> { { "option", opts.Corrupted.Value ? "true" : "false" } };
+            if (opts.Fractured.HasValue)
+                miscFilters["fractured_item"] = new Dictionary<string, object> { { "option", opts.Fractured.Value ? "true" : "false" } };
+            if (opts.Desecrated.HasValue)
+                miscFilters["desecrated"] = new Dictionary<string, object> { { "option", opts.Desecrated.Value ? "true" : "false" } };
+            if (opts.Mirrored.HasValue)
+                miscFilters["mirrored"] = new Dictionary<string, object> { { "option", opts.Mirrored.Value ? "true" : "false" } };
+            if (miscFilters.Count > 0)
+            {
+                filters["misc_filters"] = new Dictionary<string, object> { { "filters", miscFilters } };
+            }
+
+            // Optional Currency Filter (omitted = PoE2 official default "Exalted Orb Equivalent" including Chaos/Exalted/Divine/Annul)
+            if (!string.IsNullOrEmpty(opts.CurrencyFilter))
+            {
+                filters["trade_filters"] = new Dictionary<string, object>
+                {
+                    {
+                        "filters",
+                        new Dictionary<string, object>
+                        {
+                            { "price", new Dictionary<string, object> { { "option", opts.CurrencyFilter } } }
+                        }
+                    }
+                };
+            }
+
             if (filters.Count > 0)
             {
                 query["filters"] = filters;
@@ -984,93 +1119,57 @@ namespace ExilePulse
                 result["queryId"] = queryId;
                 result["total"] = total;
                 result["league"] = resolvedLeague;
+                result["origin"] = origin;
                 result["autoRelaxed"] = autoRelaxed;
                 result["originLabel"] = isKr
                     ? (autoRelaxed ? "한국 거래소 (유사 -15%)" : "한국 공식 거래소")
                     : (autoRelaxed ? "공식 거래소 (유사 -15%)" : "글로벌 공식 거래소");
 
-                List<string> idList = new List<string>();
+                List<string> allIds = new List<string>();
                 IEnumerable resSeq = searchData["result"] as IEnumerable;
                 if (resSeq != null && !(searchData["result"] is string))
                 {
                     foreach (object idObj in resSeq)
                     {
-                        idList.Add(Convert.ToString(idObj));
-                        if (idList.Count >= 10) break;
+                        allIds.Add(Convert.ToString(idObj));
+                        if (allIds.Count >= 100) break;
                     }
                 }
+                result["allIds"] = allIds;
 
-                if (idList.Count == 0)
+                if (allIds.Count == 0)
                 {
                     result["ok"] = true;
                     result["listings"] = new List<Dictionary<string, object>>();
+                    result["exPrices"] = new List<double>();
+                    result["fetchedCount"] = 0;
                     result["message"] = "현재 체크된 옵션과 일치하는 온라인 매물이 0건입니다 — 옵션을 1~2개 해제하거나 수치를 낮춰보세요.";
                     return result;
                 }
 
-                string fetchUrl = origin + "/api/trade2/fetch/" + string.Join(",", idList.ToArray()) + "?query=" + Uri.EscapeDataString(queryId) + "&realm=poe2";
-                string fetchRaw = HttpGetText(fetchUrl, 8000);
-                Dictionary<string, object> fetchData = js.Deserialize<Dictionary<string, object>>(fetchRaw);
-                IEnumerable entries = (fetchData != null && fetchData.ContainsKey("result")) ? fetchData["result"] as IEnumerable : null;
+                List<string> firstBatch = new List<string>();
+                for (int bi = 0; bi < allIds.Count && bi < 10; bi++) firstBatch.Add(allIds[bi]);
 
-                List<Dictionary<string, object>> listings = new List<Dictionary<string, object>>();
-                List<double> exPrices = new List<double>();
+                List<double> exPrices;
+                List<Dictionary<string, object>> listings = FetchListingBatchInternal(origin, queryId, firstBatch, currencies, isKr, out exPrices);
                 double divRate = (currencies != null && currencies.divineToExalted > 0) ? currencies.divineToExalted : 200.0;
 
-                if (entries != null)
-                {
-                    foreach (object eObj in entries)
-                    {
-                        Dictionary<string, object> entry = eObj as Dictionary<string, object>;
-                        if (entry == null || !entry.ContainsKey("listing")) continue;
-                        Dictionary<string, object> listing = entry["listing"] as Dictionary<string, object>;
-                        Dictionary<string, object> price = listing != null && listing.ContainsKey("price") ? listing["price"] as Dictionary<string, object> : null;
-                        Dictionary<string, object> acct = listing != null && listing.ContainsKey("account") ? listing["account"] as Dictionary<string, object> : null;
-                        Dictionary<string, object> itemObj = entry.ContainsKey("item") ? entry["item"] as Dictionary<string, object> : null;
-
-                        double amount = 0;
-                        string curId = "";
-                        string priceStr = "가격 미표기";
-                        double exVal = 0;
-
-                        if (price != null && price.ContainsKey("amount") && price["amount"] != null)
-                        {
-                            amount = Convert.ToDouble(price["amount"], CultureInfo.InvariantCulture);
-                            curId = price.ContainsKey("currency") ? Convert.ToString(price["currency"]) : "";
-                            priceStr = string.Format(CultureInfo.InvariantCulture, "{0} {1}", amount, FormatShortCurrencyName(curId));
-                            exVal = ConvertCurrencyToExalted(amount, curId, currencies);
-                            if (exVal > 0) exPrices.Add(exVal);
-                        }
-
-                        string typeLine = itemObj != null && itemObj.ContainsKey("typeLine") ? Convert.ToString(itemObj["typeLine"]) : "일치 매물";
-                        string ilvlStr = (itemObj != null && itemObj.ContainsKey("ilvl") && itemObj["ilvl"] != null)
-                            ? (" · ilvl " + Convert.ToString(itemObj["ilvl"]))
-                            : "";
-                        string indexedIso = listing != null && listing.ContainsKey("indexed") ? Convert.ToString(listing["indexed"]) : "";
-
-                        Dictionary<string, object> row = new Dictionary<string, object>();
-                        row["priceText"] = priceStr;
-                        row["priceEx"] = Math.Round(exVal, 1);
-                        row["priceSub"] = isKr ? "한국 거래소" : "공식 거래소";
-                        row["summary"] = typeLine + ilvlStr;
-                        row["listedAt"] = FormatRelativeTime(indexedIso);
-                        row["seller"] = acct != null && acct.ContainsKey("name") ? Convert.ToString(acct["name"]) : "Unknown";
-                        listings.Add(row);
-                    }
-                }
+                result["fetchedCount"] = firstBatch.Count;
+                result["exPrices"] = new List<double>(exPrices);
 
                 // Compute stable real market median & range (filtering single lowball price-fixer outlier!)
                 if (exPrices.Count > 0)
                 {
-                    exPrices.Sort();
-                    double rawMedian = exPrices[exPrices.Count / 2];
-                    if (exPrices.Count >= 4 && exPrices[0] < rawMedian * 0.45)
+                    List<double> sortedPrices = new List<double>(exPrices);
+                    sortedPrices.Sort();
+                    double rawMedian = sortedPrices[sortedPrices.Count / 2];
+                    if (sortedPrices.Count >= 4 && sortedPrices[0] < rawMedian * 0.45)
                     {
-                        exPrices.RemoveAt(0);
+                        sortedPrices.RemoveAt(0);
                     }
-                    double medianEx = exPrices[exPrices.Count / 2];
-                    double lowEx = exPrices[Math.Max(0, exPrices.Count / 4)];
-                    double highEx = exPrices[Math.Min(exPrices.Count - 1, (exPrices.Count * 3) / 4)];
+                    double medianEx = sortedPrices[sortedPrices.Count / 2];
+                    double lowEx = sortedPrices[Math.Max(0, sortedPrices.Count / 4)];
+                    double highEx = sortedPrices[Math.Min(sortedPrices.Count - 1, (sortedPrices.Count * 3) / 4)];
 
                     string pMain, pSub, pLow, pLowSub, pHigh, pHighSub;
                     FormatCurrency(medianEx, divRate, out pMain, out pSub);
@@ -1100,6 +1199,215 @@ namespace ExilePulse
                 result["message"] = "공식 거래소 연결 실패 (" + ex.Message + ") — 로컬 참고가를 표시합니다.";
                 return result;
             }
+        }
+
+        private static readonly Regex PoeMarkupPairRx = new Regex(@"\[[^|\]]+\|([^\]]+)\]", RegexOptions.Compiled);
+        private static readonly Regex PoeMarkupSingleRx = new Regex(@"\[([^\]]+)\]", RegexOptions.Compiled);
+
+        private static string CleanPoEMarkup(string raw)
+        {
+            if (string.IsNullOrEmpty(raw)) return "";
+            string s = PoeMarkupPairRx.Replace(raw, "$1");
+            s = PoeMarkupSingleRx.Replace(s, "$1");
+            return s.Trim();
+        }
+
+        private static List<string> ReadStringList(Dictionary<string, object> dict, string key)
+        {
+            List<string> list = new List<string>();
+            if (dict == null || !dict.ContainsKey(key) || dict[key] == null) return list;
+            IEnumerable seq = dict[key] as IEnumerable;
+            if (seq == null || dict[key] is string) return list;
+            foreach (object o in seq)
+            {
+                if (o == null) continue;
+                string s = CleanPoEMarkup(Convert.ToString(o));
+                if (!string.IsNullOrEmpty(s)) list.Add(s);
+            }
+            return list;
+        }
+
+        public static List<Dictionary<string, object>> FetchListingBatch(string origin, string queryId, List<string> ids, CurrenciesData currencies, bool isKr)
+        {
+            List<double> ignored;
+            return FetchListingBatchInternal(origin, queryId, ids, currencies, isKr, out ignored);
+        }
+
+        private static List<Dictionary<string, object>> FetchListingBatchInternal(string origin, string queryId, List<string> idList, CurrenciesData currencies, bool isKr, out List<double> exPrices)
+        {
+            List<Dictionary<string, object>> listings = new List<Dictionary<string, object>>();
+            exPrices = new List<double>();
+            if (idList == null || idList.Count == 0 || string.IsNullOrEmpty(origin) || string.IsNullOrEmpty(queryId))
+                return listings;
+
+            ServicePointManager.SecurityProtocol = (SecurityProtocolType)3072;
+            JavaScriptSerializer js = new JavaScriptSerializer();
+            js.MaxJsonLength = 16 * 1024 * 1024;
+
+            string fetchUrl = origin + "/api/trade2/fetch/" + string.Join(",", idList.ToArray()) + "?query=" + Uri.EscapeDataString(queryId) + "&realm=poe2";
+            string fetchRaw = HttpGetText(fetchUrl, 8000);
+            Dictionary<string, object> fetchData = js.Deserialize<Dictionary<string, object>>(fetchRaw);
+            IEnumerable entries = (fetchData != null && fetchData.ContainsKey("result")) ? fetchData["result"] as IEnumerable : null;
+
+            if (entries == null) return listings;
+
+            foreach (object eObj in entries)
+            {
+                Dictionary<string, object> entry = eObj as Dictionary<string, object>;
+                if (entry == null || !entry.ContainsKey("listing")) continue;
+                Dictionary<string, object> listing = entry["listing"] as Dictionary<string, object>;
+                Dictionary<string, object> price = listing != null && listing.ContainsKey("price") ? listing["price"] as Dictionary<string, object> : null;
+                Dictionary<string, object> acct = listing != null && listing.ContainsKey("account") ? listing["account"] as Dictionary<string, object> : null;
+                Dictionary<string, object> itemObj = entry.ContainsKey("item") ? entry["item"] as Dictionary<string, object> : null;
+
+                double amount = 0;
+                string curId = "";
+                string priceStr = "가격 미표기";
+                double exVal = 0;
+
+                if (price != null && price.ContainsKey("amount") && price["amount"] != null)
+                {
+                    amount = Convert.ToDouble(price["amount"], CultureInfo.InvariantCulture);
+                    curId = price.ContainsKey("currency") ? Convert.ToString(price["currency"]) : "";
+                    priceStr = string.Format(CultureInfo.InvariantCulture, "{0} {1}", amount, FormatShortCurrencyName(curId));
+                    exVal = ConvertCurrencyToExalted(amount, curId, currencies);
+                    if (exVal > 0) exPrices.Add(exVal);
+                }
+
+                string itemName = itemObj != null && itemObj.ContainsKey("name") ? CleanPoEMarkup(Convert.ToString(itemObj["name"])) : "";
+                string typeLine = itemObj != null && itemObj.ContainsKey("typeLine") ? CleanPoEMarkup(Convert.ToString(itemObj["typeLine"])) : "일치 매물";
+                int ilvl = 0;
+                if (itemObj != null && itemObj.ContainsKey("ilvl") && itemObj["ilvl"] != null)
+                {
+                    int.TryParse(Convert.ToString(itemObj["ilvl"]), out ilvl);
+                }
+                int frameType = 2;
+                if (itemObj != null && itemObj.ContainsKey("frameType") && itemObj["frameType"] != null)
+                {
+                    int.TryParse(Convert.ToString(itemObj["frameType"]), out frameType);
+                }
+                string rarityStr = frameType == 3 ? "Unique" : (frameType == 2 ? "Rare" : (frameType == 1 ? "Magic" : (frameType == 5 ? "Currency" : "Normal")));
+                bool corrupted = itemObj != null && itemObj.ContainsKey("corrupted") && itemObj["corrupted"] != null && Convert.ToBoolean(itemObj["corrupted"]);
+                bool fractured = itemObj != null && itemObj.ContainsKey("fractured") && itemObj["fractured"] != null && Convert.ToBoolean(itemObj["fractured"]);
+
+                int runeSockets = 0;
+                if (itemObj != null && itemObj.ContainsKey("sockets") && itemObj["sockets"] is IEnumerable && !(itemObj["sockets"] is string))
+                {
+                    foreach (object so in (IEnumerable)itemObj["sockets"]) runeSockets++;
+                }
+
+                List<string> propLines = new List<string>();
+                if (itemObj != null && itemObj.ContainsKey("properties") && itemObj["properties"] is IEnumerable && !(itemObj["properties"] is string))
+                {
+                    foreach (object po in (IEnumerable)itemObj["properties"])
+                    {
+                        Dictionary<string, object> pd = po as Dictionary<string, object>;
+                        if (pd == null || !pd.ContainsKey("name")) continue;
+                        string pname = CleanPoEMarkup(Convert.ToString(pd["name"]));
+                        List<string> vals = new List<string>();
+                        if (pd.ContainsKey("values") && pd["values"] is IEnumerable && !(pd["values"] is string))
+                        {
+                            foreach (object vo in (IEnumerable)pd["values"])
+                            {
+                                IEnumerable pair = vo as IEnumerable;
+                                if (pair != null && !(vo is string))
+                                {
+                                    foreach (object pv in pair)
+                                    {
+                                        string vs = CleanPoEMarkup(Convert.ToString(pv));
+                                        if (!string.IsNullOrEmpty(vs)) vals.Add(vs);
+                                        break;
+                                    }
+                                }
+                            }
+                        }
+                        if (vals.Count > 0) propLines.Add(pname + " " + string.Join(", ", vals.ToArray()));
+                        else if (!string.IsNullOrEmpty(pname)) propLines.Add(pname);
+                    }
+                }
+
+                List<string> reqLines = new List<string>();
+                if (itemObj != null && itemObj.ContainsKey("requirements") && itemObj["requirements"] is IEnumerable && !(itemObj["requirements"] is string))
+                {
+                    foreach (object ro in (IEnumerable)itemObj["requirements"])
+                    {
+                        Dictionary<string, object> rd = ro as Dictionary<string, object>;
+                        if (rd == null || !rd.ContainsKey("name")) continue;
+                        string rname = CleanPoEMarkup(Convert.ToString(rd["name"]));
+                        string rval = "";
+                        if (rd.ContainsKey("values") && rd["values"] is IEnumerable && !(rd["values"] is string))
+                        {
+                            foreach (object vo in (IEnumerable)rd["values"])
+                            {
+                                IEnumerable pair = vo as IEnumerable;
+                                if (pair != null && !(vo is string))
+                                {
+                                    foreach (object pv in pair) { rval = CleanPoEMarkup(Convert.ToString(pv)); break; }
+                                }
+                                break;
+                            }
+                        }
+                        if (!string.IsNullOrEmpty(rname) && !string.IsNullOrEmpty(rval)) reqLines.Add(rname + " " + rval);
+                    }
+                }
+
+                int feeVal = 0;
+                if (listing != null && listing.ContainsKey("fee") && listing["fee"] != null)
+                {
+                    int.TryParse(Convert.ToString(listing["fee"]), out feeVal);
+                }
+                bool isInstant = feeVal > 0;
+                string indexedIso = listing != null && listing.ContainsKey("indexed") ? Convert.ToString(listing["indexed"]) : "";
+                string note = itemObj != null && itemObj.ContainsKey("note") ? Convert.ToString(itemObj["note"]) : "";
+                string whisper = listing != null && listing.ContainsKey("whisper") ? Convert.ToString(listing["whisper"]) : "";
+
+                Dictionary<string, object> row = new Dictionary<string, object>();
+                row["priceText"] = priceStr;
+                row["currencyId"] = curId;
+                row["priceAmount"] = amount;
+                row["priceEx"] = Math.Round(exVal, 1);
+                row["isInstant"] = isInstant;
+                row["fee"] = feeVal;
+                row["priceSub"] = isInstant ? "즉시" : "직거래";
+                row["summary"] = typeLine + (ilvl > 0 ? (" · ilvl " + ilvl) : "");
+                row["listedAt"] = FormatRelativeTimeCompact(indexedIso);
+                row["seller"] = acct != null && acct.ContainsKey("name") ? Convert.ToString(acct["name"]) : "Unknown";
+                row["itemName"] = itemName;
+                row["itemType"] = typeLine;
+                row["rarity"] = rarityStr;
+                row["ilvl"] = ilvl;
+                row["corrupted"] = corrupted;
+                row["fractured"] = fractured;
+                row["runeSockets"] = runeSockets;
+                row["properties"] = propLines;
+                row["requirements"] = reqLines;
+                row["enchantMods"] = ReadStringList(itemObj, "enchantMods");
+                row["runeMods"] = ReadStringList(itemObj, "runeMods");
+                row["implicitMods"] = ReadStringList(itemObj, "implicitMods");
+                row["fracturedMods"] = ReadStringList(itemObj, "fracturedMods");
+                row["desecratedMods"] = ReadStringList(itemObj, "desecratedMods");
+                row["explicitMods"] = ReadStringList(itemObj, "explicitMods");
+                row["note"] = note;
+                row["whisper"] = whisper;
+                listings.Add(row);
+            }
+
+            return listings;
+        }
+
+        private static string FormatRelativeTimeCompact(string iso)
+        {
+            if (string.IsNullOrEmpty(iso)) return "-";
+            DateTime dt;
+            if (DateTime.TryParse(iso, CultureInfo.InvariantCulture, DateTimeStyles.AdjustToUniversal, out dt))
+            {
+                TimeSpan diff = DateTime.UtcNow - dt;
+                if (diff.TotalMinutes < 1) return "방금";
+                if (diff.TotalMinutes < 60) return ((int)diff.TotalMinutes) + "분";
+                if (diff.TotalHours < 24) return ((int)diff.TotalHours) + "시간";
+                return ((int)diff.TotalDays) + "일";
+            }
+            return "-";
         }
 
         private static bool TryPostSearch(string origin, string league, string jsonBody, out string responseRaw, out int httpCode, out string errDetail)

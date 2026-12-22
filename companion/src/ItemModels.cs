@@ -287,6 +287,9 @@ namespace ExilePulse
         public string Uid { get; set; }
         public string Text { get; set; }
         public bool IsImplicit { get; set; }
+        public bool IsFractured { get; set; }
+        public bool IsDesecrated { get; set; }
+        public bool IsRuneMod { get; set; }
         public string RuleId { get; set; }
         public string RuleLabel { get; set; }
         public string Category { get; set; }
@@ -300,6 +303,9 @@ namespace ExilePulse
         public double Curve { get; set; }
         public double OriginalValue { get; set; }
         public double MinValue { get; set; }
+        public double? MaxValue { get; set; }
+        public double RollMin { get; set; }
+        public double RollMax { get; set; }
         public double SliderMin { get; set; }
         public double SliderMax { get; set; }
         public bool HasNumericValue { get; set; }
@@ -316,7 +322,11 @@ namespace ExilePulse
         public int ItemLevel { get; set; }
         public int Quality { get; set; }
         public int StackSize { get; set; }
+        public int RuneSockets { get; set; }
         public bool Corrupted { get; set; }
+        public bool Fractured { get; set; }
+        public bool Desecrated { get; set; }
+        public bool Mirrored { get; set; }
         public int Dps { get; set; }
         public int PhysDps { get; set; }
         public double Aps { get; set; }
@@ -344,6 +354,31 @@ namespace ExilePulse
             StackSize = 1;
             Mods = new List<ParsedMod>();
         }
+    }
+
+    public class TradeSearchOptions
+    {
+        public bool ExactBase { get; set; }
+        public bool InstantBuyoutOnly { get; set; }
+        public string CurrencyFilter { get; set; } // "", "exalted", "chaos", "divine"
+        public string RarityOverride { get; set; } // "", "any", "nonunique", "unique", "rare"
+        public int? MinIlvl { get; set; }
+        public int? MaxIlvl { get; set; }
+        public int? MinQuality { get; set; }
+        public int? MinRuneSockets { get; set; }
+        public int? MinArmour { get; set; }
+        public int? MinEvasion { get; set; }
+        public int? MinEnergyShield { get; set; }
+        public int? MinDps { get; set; }
+        public bool? Corrupted { get; set; }
+        public bool? Fractured { get; set; }
+        public bool? Desecrated { get; set; }
+        public bool? Mirrored { get; set; }
+        public bool UsePseudoManualControl { get; set; }
+        public bool UsePseudoEleRes { get; set; }
+        public double MinPseudoEleRes { get; set; }
+        public bool UsePseudoLife { get; set; }
+        public double MinPseudoLife { get; set; }
     }
 
     public class PriceListing

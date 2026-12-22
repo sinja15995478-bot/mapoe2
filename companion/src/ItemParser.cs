@@ -21,8 +21,8 @@ namespace ExilePulse
         private static readonly Regex WaystoneTierRx = new Regex(@"^(?:경로석 티어|Waystone Tier):\s*(\d+)", RegexOptions.IgnoreCase | RegexOptions.Compiled);
         private static readonly Regex WaystoneDropRx = new Regex(@"^(?:경로석 드랍 확률|Waystone Drop Chance):\s*\+?(\d+)%", RegexOptions.IgnoreCase | RegexOptions.Compiled);
         private static readonly Regex NumRx = new Regex(@"[0-9]+(?:\.[0-9]+)?", RegexOptions.Compiled);
-        private static readonly Regex TagStripRx = new Regex(@"\s*\((?:implicit|고정|enchant|인챈트|crafted|제작|fractured|분열|desecrated|모독|augmented|증폭|unmet)\)\s*", RegexOptions.IgnoreCase | RegexOptions.Compiled);
-        private static readonly Regex RollRangeRx = new Regex(@"\(\s*-?[0-9]+(?:\.[0-9]+)?\s*[-–~]\s*-?[0-9]+(?:\.[0-9]+)?\s*\)", RegexOptions.Compiled);
+        private static readonly Regex TagStripRx = new Regex(@"\s*\((?:implicit|고정|enchant|인챈트|crafted|제작|fractured|분열|desecrated|모독|훼손|rune|룬|augmented|증폭|unmet)\)\s*", RegexOptions.IgnoreCase | RegexOptions.Compiled);
+        private static readonly Regex RollRangeRx = new Regex(@"\(\s*(-?[0-9]+(?:\.[0-9]+)?)\s*[-–~]\s*(-?[0-9]+(?:\.[0-9]+)?)\s*\)", RegexOptions.Compiled);
         private static readonly Regex AdvHeaderTierRx = new Regex(@"(?:등급|Tier)\s*:\s*(\d+)", RegexOptions.IgnoreCase | RegexOptions.Compiled);
         private static readonly Regex HelperLineRx = new Regex(@"(?:장착하십시오|우클릭하면|Shift\s*클릭|Place into an allocated|Right click to|Shift click to|Hold Alt|보관함에서|아이템에 적용하여)", RegexOptions.IgnoreCase | RegexOptions.Compiled);
 
@@ -222,7 +222,20 @@ namespace ExilePulse
                         isMetaSection = true;
                         continue;
                     }
-                    if (Regex.IsMatch(line, @"^(?:치명타 확률|Critical Hit Chance|무기 범위|Weapon Range|소켓|Sockets):", RegexOptions.IgnoreCase))
+                    Match sockM = Regex.Match(line, @"^(?:소켓|홈|Sockets):\s*(.+)$", RegexOptions.IgnoreCase);
+                    if (sockM.Success)
+                    {
+                        string sv = sockM.Groups[1].Value;
+                        int cnt = 0;
+                        foreach (char ch in sv)
+                        {
+                            if (ch == 'S' || ch == 's' || ch == 'R' || ch == 'G' || ch == 'B' || ch == 'W' || ch == 'A') cnt++;
+                        }
+                        if (cnt > 0) item.RuneSockets = cnt;
+                        isMetaSection = true;
+                        continue;
+                    }
+                    if (Regex.IsMatch(line, @"^(?:치명타 확률|Critical Hit Chance|무기 범위|Weapon Range):", RegexOptions.IgnoreCase))
                     {
                         isMetaSection = true;
                         continue;
@@ -230,6 +243,24 @@ namespace ExilePulse
                     if (Regex.IsMatch(line, @"^(?:타락|Corrupted)$", RegexOptions.IgnoreCase))
                     {
                         item.Corrupted = true;
+                        isMetaSection = true;
+                        continue;
+                    }
+                    if (Regex.IsMatch(line, @"^(?:분열됨|분열된 아이템|Fractured Item)$", RegexOptions.IgnoreCase))
+                    {
+                        item.Fractured = true;
+                        isMetaSection = true;
+                        continue;
+                    }
+                    if (Regex.IsMatch(line, @"^(?:훼손됨|모독됨|Desecrated)$", RegexOptions.IgnoreCase))
+                    {
+                        item.Desecrated = true;
+                        isMetaSection = true;
+                        continue;
+                    }
+                    if (Regex.IsMatch(line, @"^(?:미러 복제됨|복제됨|Mirrored)$", RegexOptions.IgnoreCase))
+                    {
+                        item.Mirrored = true;
                         isMetaSection = true;
                         continue;
                     }
@@ -249,15 +280,27 @@ namespace ExilePulse
                 // Track PoE2 Advanced Mod Description headers (from Ctrl+Alt+C / Alt+E)
                 string pendingAffixType = null;
                 bool pendingIsImplicit = false;
+                bool pendingIsFractured = false;
+                bool pendingIsDesecrated = false;
                 string pendingTier = null;
 
                 foreach (string line in sec)
                 {
-                    if (Regex.IsMatch(line, @"^(?:미확인|Unidentified|타락|Corrupted|분열됨|Fractured Item|미러 복제됨|Mirrored)$", RegexOptions.IgnoreCase))
+                    if (Regex.IsMatch(line, @"^(?:미확인|Unidentified|타락|Corrupted|분열됨|분열된 아이템|Fractured Item|훼손됨|모독됨|Desecrated|미러 복제됨|복제됨|Mirrored)$", RegexOptions.IgnoreCase))
                     {
                         if (line.IndexOf("타락", StringComparison.OrdinalIgnoreCase) >= 0 ||
                             line.IndexOf("Corrupted", StringComparison.OrdinalIgnoreCase) >= 0)
                             item.Corrupted = true;
+                        if (line.IndexOf("분열", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                            line.IndexOf("Fractured", StringComparison.OrdinalIgnoreCase) >= 0)
+                            item.Fractured = true;
+                        if (line.IndexOf("훼손", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                            line.IndexOf("모독", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                            line.IndexOf("Desecrated", StringComparison.OrdinalIgnoreCase) >= 0)
+                            item.Desecrated = true;
+                        if (line.IndexOf("복제", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                            line.IndexOf("Mirrored", StringComparison.OrdinalIgnoreCase) >= 0)
+                            item.Mirrored = true;
                         continue;
                     }
 
@@ -273,6 +316,18 @@ namespace ExilePulse
                             line.IndexOf("인챈트", StringComparison.OrdinalIgnoreCase) >= 0 ||
                             line.IndexOf("Implicit", StringComparison.OrdinalIgnoreCase) >= 0 ||
                             line.IndexOf("Enchant", StringComparison.OrdinalIgnoreCase) >= 0;
+
+                        pendingIsFractured =
+                            line.IndexOf("분열", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                            line.IndexOf("Fractured", StringComparison.OrdinalIgnoreCase) >= 0;
+
+                        pendingIsDesecrated =
+                            line.IndexOf("훼손", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                            line.IndexOf("모독", StringComparison.OrdinalIgnoreCase) >= 0 ||
+                            line.IndexOf("Desecrated", StringComparison.OrdinalIgnoreCase) >= 0;
+
+                        if (pendingIsFractured) item.Fractured = true;
+                        if (pendingIsDesecrated) item.Desecrated = true;
 
                         if (pendingIsImplicit) pendingAffixType = "implicit";
                         else if (line.IndexOf("접두어", StringComparison.OrdinalIgnoreCase) >= 0 || line.IndexOf("Prefix", StringComparison.OrdinalIgnoreCase) >= 0)
@@ -290,6 +345,25 @@ namespace ExilePulse
                     }
 
                     bool isImplicit = pendingIsImplicit || Regex.IsMatch(line, @"\((?:implicit|고정|enchant|인챈트)\)", RegexOptions.IgnoreCase);
+                    bool isFractured = pendingIsFractured || Regex.IsMatch(line, @"\((?:fractured|분열)\)", RegexOptions.IgnoreCase);
+                    bool isDesecrated = pendingIsDesecrated || Regex.IsMatch(line, @"\((?:desecrated|모독|훼손)\)", RegexOptions.IgnoreCase);
+                    bool isRuneMod = Regex.IsMatch(line, @"\((?:rune|룬)\)", RegexOptions.IgnoreCase) || line.StartsWith("결속됨:") || line.StartsWith("Bonded:");
+                    if (isFractured) item.Fractured = true;
+                    if (isDesecrated) item.Desecrated = true;
+
+                    double rollMin = 0, rollMax = 0;
+                    Match rmRoll = RollRangeRx.Match(line);
+                    if (rmRoll.Success)
+                    {
+                        double r1, r2;
+                        if (double.TryParse(rmRoll.Groups[1].Value, NumberStyles.Any, CultureInfo.InvariantCulture, out r1) &&
+                            double.TryParse(rmRoll.Groups[2].Value, NumberStyles.Any, CultureInfo.InvariantCulture, out r2))
+                        {
+                            rollMin = Math.Min(r1, r2);
+                            rollMax = Math.Max(r1, r2);
+                        }
+                    }
+
                     string strippedTags = TagStripRx.Replace(line, " ").Trim();
                     string cleanText = RollRangeRx.Replace(strippedTags, "").Trim();
                     cleanText = Regex.Replace(cleanText, @"\s+", " ");
@@ -306,6 +380,11 @@ namespace ExilePulse
                     pm.Uid = "m_" + item.Mods.Count;
                     pm.Text = cleanText;
                     pm.IsImplicit = isImplicit;
+                    pm.IsFractured = isFractured;
+                    pm.IsDesecrated = isDesecrated;
+                    pm.IsRuneMod = isRuneMod;
+                    pm.RollMin = rollMin;
+                    pm.RollMax = rollMax;
                     pm.RuleId = matchedRule.id;
                     pm.RuleLabel = matchedRule.label;
                     pm.Category = matchedRule.category;

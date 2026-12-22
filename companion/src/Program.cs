@@ -254,6 +254,7 @@ namespace ExilePulse
                 _app.ShutdownMode = ShutdownMode.OnExplicitShutdown;
 
                 _repo = new DataRepository(rootDir);
+                PriceEngine.PrewarmTradeCatalogsAsync();
                 _logWatcher = new ClientLogWatcher(_repo.Prefs != null ? _repo.Prefs.clientTxtPath : null);
                 _logWatcher.LogFileDetected += delegate(string detectedPath)
                 {
@@ -1313,6 +1314,29 @@ namespace ExilePulse
                 return 17;
             }
             emit("[PASS] Unique default filter keeps roll mods unchecked (prevents max-roll price inflation)");
+
+            // 3g. Verify v1.3.0 pro TradeSearchOptions (base stats, pseudo sums, currency filter, tri-state misc filters)
+            TradeSearchOptions proOpts = new TradeSearchOptions
+            {
+                MinArmour = 500,
+                MinRuneSockets = 1,
+                CurrencyFilter = "divine",
+                Fractured = true,
+                Corrupted = false,
+                UsePseudoManualControl = true,
+                UsePseudoEleRes = true,
+                MinPseudoEleRes = 60,
+                UsePseudoLife = true,
+                MinPseudoLife = 80
+            };
+            string proUrl = PriceEngine.BuildDirectTradeUrl(ring, "Conquerors of Wraeclast", proOpts, false, false);
+            if (string.IsNullOrEmpty(proUrl) || !proUrl.Contains("/H4sI"))
+            {
+                emit("FAIL: v1.3.0 TradeSearchOptions GZip direct URL failed -> " + proUrl);
+                File.WriteAllText(logPath, log.ToString(), Encoding.UTF8);
+                return 18;
+            }
+            emit("[PASS] v1.3.0 Pro Filter Payload (Base Stats + Pseudo Sums + Currency + Tri-State Misc -> H4sI...) OK");
 
             // 4. Test Waystone custom rule filtering (CI disables extra_chaos)
             HashSet<string> ciRules = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "ele_weakness", "less_recovery", "monster_crit", "burning_ground", "monster_speed" };
