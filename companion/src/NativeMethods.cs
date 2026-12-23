@@ -413,6 +413,21 @@ namespace ExilePulse
             SetWindowPos(hwnd, HWND_TOPMOST, 0, 0, 0, 0, SWP_NOMOVE | SWP_NOSIZE | SWP_NOACTIVATE);
         }
 
+        public static bool IsPoE2ProcessRunning()
+        {
+            try
+            {
+                string[] names = new string[] { "PathOfExile_KG", "PathOfExile", "PathOfExileSteam", "PathOfExile_x64", "PathOfExile_x64Steam" };
+                foreach (string n in names)
+                {
+                    Process[] procs = Process.GetProcessesByName(n);
+                    if (procs != null && procs.Length > 0) return true;
+                }
+            }
+            catch { }
+            return false;
+        }
+
         private static INPUT MakeKey(ushort vk, bool keyUp)
         {
             INPUT input = new INPUT();

@@ -19,6 +19,14 @@ namespace ExilePulse
         public string ErrorMessage { get; set; }
     }
 
+    public class StagedUpdate
+    {
+        public AppUpdateInfo Info { get; set; }
+        public string WorkDir { get; set; }
+        public string ExtractDir { get; set; }
+        public string NewExePath { get; set; }
+    }
+
     /// <summary>
     /// Checks GitHub Releases (latest tag) and safely downloads, extracts, swaps ExilePulse.exe + data/web,
     /// preserves user local settings, and restarts the updated binary cleanly.
@@ -113,23 +121,39 @@ namespace ExilePulse
             }
         }
 
-        public static bool DownloadAndLaunchUpdater(AppUpdateInfo info, string projectRootDir, out string error)
+        public static StagedUpdate DownloadAndStageUpdate(AppUpdateInfo info, out string error)
         {
             error = null;
             if (info == null || string.IsNullOrEmpty(info.DownloadUrl))
             {
                 error = "다운로드 주소가 비어 있습니다.";
-                return false;
+                return null;
             }
 
             try
             {
-                string currentExe = Process.GetCurrentProcess().MainModule.FileName;
-                int pid = Process.GetCurrentProcess().Id;
-
-                string workDir = Path.Combine(Path.GetTempPath(), "ExilePulse_Update_" + Guid.NewGuid().ToString("N").Substring(0, 8));
+                string safeVer = NormalizeVersion(info.LatestVersion).Replace(".", "_");
+                string workDir = Path.Combine(Path.GetTempPath(), "ExilePulse_Staged_" + safeVer);
                 string zipPath = Path.Combine(workDir, "update.zip");
                 string extractDir = Path.Combine(workDir, "extracted");
+                string newExe = Path.Combine(extractDir, "ExilePulse.exe");
+
+                // Reuse already-staged verified package if same version was pre-downloaded
+                if (File.Exists(newExe) && new FileInfo(newExe).Length >= 50000)
+                {
+                    return new StagedUpdate
+                    {
+                        Info = info,
+                        WorkDir = workDir,
+                        ExtractDir = extractDir,
+                        NewExePath = newExe
+                    };
+                }
+
+                if (Directory.Exists(workDir))
+                {
+                    try { Directory.Delete(workDir, true); } catch { }
+                }
                 Directory.CreateDirectory(workDir);
 
                 ServicePointManager.SecurityProtocol = (SecurityProtocolType)3072;
@@ -143,10 +167,9 @@ namespace ExilePulse
                 if (!zfi.Exists || zfi.Length < 40000)
                 {
                     error = "다운로드한 업데이트 파일이 손상되었습니다.";
-                    return false;
+                    return null;
                 }
 
-                // Extract using built-in Windows PowerShell Expand-Archive
                 ProcessStartInfo psi = new ProcessStartInfo();
                 psi.FileName = "powershell.exe";
                 psi.Arguments = string.Format(
@@ -157,19 +180,46 @@ namespace ExilePulse
                 psi.UseShellExecute = false;
                 using (Process ep = Process.Start(psi))
                 {
-                    ep.WaitForExit(20000);
+                    ep.WaitForExit(25000);
                 }
 
-                string newExe = Path.Combine(extractDir, "ExilePulse.exe");
                 if (!File.Exists(newExe) || new FileInfo(newExe).Length < 50000)
                 {
                     error = "업데이트 패키지에서 ExilePulse.exe를 찾을 수 없습니다.";
-                    return false;
+                    return null;
                 }
 
+                return new StagedUpdate
+                {
+                    Info = info,
+                    WorkDir = workDir,
+                    ExtractDir = extractDir,
+                    NewExePath = newExe
+                };
+            }
+            catch (Exception ex)
+            {
+                error = ex.Message;
+                return null;
+            }
+        }
+
+        public static bool LaunchStagedUpdater(StagedUpdate staged, string projectRootDir, out string error)
+        {
+            error = null;
+            if (staged == null || string.IsNullOrEmpty(staged.NewExePath) || !File.Exists(staged.NewExePath))
+            {
+                error = "준비된 업데이트 패키지를 찾을 수 없습니다.";
+                return false;
+            }
+
+            try
+            {
+                string currentExe = Process.GetCurrentProcess().MainModule.FileName;
+                int pid = Process.GetCurrentProcess().Id;
                 string dataTarget = Path.Combine(projectRootDir, "data");
                 string webTarget = Path.Combine(projectRootDir, "web");
-                string batPath = Path.Combine(workDir, "apply_update.cmd");
+                string batPath = Path.Combine(staged.WorkDir, "apply_update.cmd");
 
                 StringBuilder sb = new StringBuilder();
                 sb.AppendLine("@echo off");
@@ -181,19 +231,19 @@ namespace ExilePulse
                 sb.AppendLine("  ping -n 2 127.0.0.1 >nul");
                 sb.AppendLine(")");
                 sb.AppendLine(":ready");
-                sb.AppendLine("copy /Y \"" + newExe + "\" \"" + currentExe + "\" >nul");
-                sb.AppendLine("if exist \"" + Path.Combine(extractDir, "data") + "\" (");
+                sb.AppendLine("copy /Y \"" + staged.NewExePath + "\" \"" + currentExe + "\" >nul");
+                sb.AppendLine("if exist \"" + Path.Combine(staged.ExtractDir, "data") + "\" (");
                 sb.AppendLine("  if not exist \"" + dataTarget + "\" mkdir \"" + dataTarget + "\"");
-                sb.AppendLine("  for %%F in (\"" + Path.Combine(extractDir, "data") + "\\*.json\") do (");
+                sb.AppendLine("  for %%F in (\"" + Path.Combine(staged.ExtractDir, "data") + "\\*.json\") do (");
                 sb.AppendLine("    if /I not \"%%~nxF\"==\"user_prefs.json\" if /I not \"%%~nxF\"==\"user_notes.json\" if /I not \"%%~nxF\"==\"stash_history.json\" copy /Y \"%%F\" \"" + dataTarget + "\\%%~nxF\" >nul");
                 sb.AppendLine("  )");
                 sb.AppendLine(")");
-                sb.AppendLine("if exist \"" + Path.Combine(extractDir, "web") + "\" (");
-                sb.AppendLine("  xcopy /E /I /Y \"" + Path.Combine(extractDir, "web") + "\" \"" + webTarget + "\" >nul");
+                sb.AppendLine("if exist \"" + Path.Combine(staged.ExtractDir, "web") + "\" (");
+                sb.AppendLine("  xcopy /E /I /Y \"" + Path.Combine(staged.ExtractDir, "web") + "\" \"" + webTarget + "\" >nul");
                 sb.AppendLine(")");
                 sb.AppendLine("start \"\" \"" + currentExe + "\"");
                 sb.AppendLine("ping -n 3 127.0.0.1 >nul");
-                sb.AppendLine("rmdir /S /Q \"" + workDir + "\" >nul 2>&1");
+                sb.AppendLine("rmdir /S /Q \"" + staged.WorkDir + "\" >nul 2>&1");
 
                 File.WriteAllText(batPath, sb.ToString(), new UTF8Encoding(false));
 
@@ -211,6 +261,13 @@ namespace ExilePulse
                 error = ex.Message;
                 return false;
             }
+        }
+
+        public static bool DownloadAndLaunchUpdater(AppUpdateInfo info, string projectRootDir, out string error)
+        {
+            StagedUpdate staged = DownloadAndStageUpdate(info, out error);
+            if (staged == null) return false;
+            return LaunchStagedUpdater(staged, projectRootDir, out error);
         }
     }
 }

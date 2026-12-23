@@ -47,7 +47,7 @@ $batContent = "@echo off`r`nstart `"`" `"%~dp0ExilePulse.exe`"`r`n"
 
 $readmeKo = @"
 ============================================================
-  ExilePulse v1.3.0 — Path of Exile 2 초경량 인게임 오버레이
+  ExilePulse v1.3.1 — Path of Exile 2 초경량 인게임 오버레이
 ============================================================
 
 [실행 방법]

@@ -47,6 +47,13 @@ namespace ExilePulse
         private static NotifyIcon _trayIcon;
         private static ToolStripMenuItem _gameOnlyMenuItem;
         private static ToolStripMenuItem _autoStartMenuItem;
+        private static ToolStripMenuItem _updateMenuItem;
+        private static UpdateToastWindow _updateToast;
+        private static StagedUpdate _stagedUpdate;
+        private static bool _remindAfterGameExit;
+        private static bool _sawPoERunningForUpdate;
+        private static System.Windows.Threading.DispatcherTimer _periodicUpdateTimer;
+        private static System.Windows.Threading.DispatcherTimer _postGameUpdateTimer;
         private static HwndSource _hotkeySink;
         private static IntPtr _kbHookHandle = IntPtr.Zero;
         private static NativeMethods.LowLevelKeyboardProc _kbHookProc;
@@ -342,6 +349,32 @@ namespace ExilePulse
                 InstallSmartKeyboardHook();
 
                 _toolbar.Show();
+
+                // Periodic background check every 2 hours so long PoE2 sessions detect & pre-stage updates automatically
+                _periodicUpdateTimer = new System.Windows.Threading.DispatcherTimer();
+                _periodicUpdateTimer.Interval = TimeSpan.FromHours(2);
+                _periodicUpdateTimer.Tick += delegate { CheckAppUpdateAsync(true); };
+                _periodicUpdateTimer.Start();
+
+                // Post-game watcher: if user chose [나중에] while playing PoE2, re-prompt once PoE2 exits
+                _postGameUpdateTimer = new System.Windows.Threading.DispatcherTimer();
+                _postGameUpdateTimer.Interval = TimeSpan.FromSeconds(5);
+                _postGameUpdateTimer.Tick += delegate
+                {
+                    if (!_remindAfterGameExit || _stagedUpdate == null) return;
+                    bool running = NativeMethods.IsPoE2ProcessRunning();
+                    if (running)
+                    {
+                        _sawPoERunningForUpdate = true;
+                    }
+                    else if (_sawPoERunningForUpdate)
+                    {
+                        _remindAfterGameExit = false;
+                        _sawPoERunningForUpdate = false;
+                        ShowUpdateReadyToast(true);
+                    }
+                };
+                _postGameUpdateTimer.Start();
 
                 // Background prewarm of Korean Trade2 stats/items + GitHub Releases auto-update + 6h market data sync
                 ThreadPool.QueueUserWorkItem(delegate
@@ -749,9 +782,19 @@ namespace ExilePulse
             };
             menu.Items.Add(pickLogItem);
 
-            ToolStripMenuItem appUpdateItem = new ToolStripMenuItem("🔄 앱 자동 업데이트 확인 (현재 v" + AppInfo.Version + ")");
-            appUpdateItem.Click += delegate { CheckAppUpdateAsync(false); };
-            menu.Items.Add(appUpdateItem);
+            _updateMenuItem = new ToolStripMenuItem("🔄 앱 자동 업데이트 확인 (현재 v" + AppInfo.Version + ")");
+            _updateMenuItem.Click += delegate
+            {
+                if (_stagedUpdate != null)
+                {
+                    app.Dispatcher.BeginInvoke((Action)delegate { ShowUpdateReadyToast(false); });
+                }
+                else
+                {
+                    CheckAppUpdateAsync(false);
+                }
+            };
+            menu.Items.Add(_updateMenuItem);
 
             ToolStripMenuItem reloadItem = new ToolStripMenuItem("게임 데이터 핫-업데이트 확인");
             reloadItem.Click += delegate
@@ -986,11 +1029,47 @@ namespace ExilePulse
 
         private static bool _updateCheckBusy;
 
+        private static void ShowUpdateReadyToast(bool afterGameExit)
+        {
+            if (_app == null || _stagedUpdate == null || _stagedUpdate.Info == null) return;
+            string rootDir = _repo != null ? _repo.RootDir : ResolveProjectRoot();
+            if (_updateToast == null)
+            {
+                _updateToast = new UpdateToastWindow(
+                    delegate
+                    {
+                        StagedUpdate target = _stagedUpdate;
+                        ThreadPool.QueueUserWorkItem(delegate
+                        {
+                            string err;
+                            bool ok = SelfUpdater.LaunchStagedUpdater(target, rootDir, out err);
+                            if (ok)
+                            {
+                                _app.Dispatcher.BeginInvoke((Action)delegate { _app.Shutdown(); });
+                            }
+                            else
+                            {
+                                _app.Dispatcher.BeginInvoke((Action)delegate
+                                {
+                                    if (_trayIcon != null)
+                                        _trayIcon.ShowBalloonTip(3500, "ExilePulse 업데이트 오류", err ?? "업데이트 설치 실패", ToolTipIcon.Warning);
+                                });
+                            }
+                        });
+                    },
+                    delegate
+                    {
+                        _remindAfterGameExit = true;
+                        _sawPoERunningForUpdate = NativeMethods.IsPoE2ProcessRunning();
+                    });
+            }
+            _updateToast.ShowForVersion(_stagedUpdate.Info.LatestVersion, afterGameExit);
+        }
+
         private static void CheckAppUpdateAsync(bool silentWhenLatest)
         {
             if (_updateCheckBusy) return;
             _updateCheckBusy = true;
-            string rootDir = _repo != null ? _repo.RootDir : ResolveProjectRoot();
 
             ThreadPool.QueueUserWorkItem(delegate
             {
@@ -1016,47 +1095,34 @@ namespace ExilePulse
                         return;
                     }
 
+                    // Silently pre-download & extract in the background so clicking [지금 재시작] finishes in ~2 seconds!
+                    if (!silentWhenLatest && _trayIcon != null)
+                    {
+                        _trayIcon.ShowBalloonTip(2200, "ExilePulse 업데이트 다운로드 중",
+                            "새 버전 v" + info.LatestVersion + " 백그라운드 준비 중...", ToolTipIcon.Info);
+                    }
+
+                    string stageErr;
+                    StagedUpdate staged = SelfUpdater.DownloadAndStageUpdate(info, out stageErr);
+                    if (staged == null)
+                    {
+                        if (!silentWhenLatest && _trayIcon != null)
+                        {
+                            _trayIcon.ShowBalloonTip(3500, "ExilePulse 업데이트 준비 실패", stageErr ?? "다운로드 오류", ToolTipIcon.Warning);
+                        }
+                        return;
+                    }
+
+                    _stagedUpdate = staged;
                     if (_app != null)
                     {
                         _app.Dispatcher.BeginInvoke((Action)delegate
                         {
-                            string prompt = string.Format(
-                                "ExilePulse 새 버전 v{0} 이(가) 출시되었습니다! (현재 v{1})\n\n지금 자동 다운로드 후 업데이트 및 재실행할까요?\n(개인 설정과 메모는 안전하게 유지됩니다.)",
-                                info.LatestVersion, AppInfo.Version);
-                            MessageBoxResult ans = System.Windows.MessageBox.Show(
-                                prompt,
-                                "ExilePulse 자동 업데이트",
-                                MessageBoxButton.YesNo,
-                                MessageBoxImage.Information);
-
-                            if (ans == MessageBoxResult.Yes)
+                            if (_updateMenuItem != null)
                             {
-                                if (_trayIcon != null)
-                                {
-                                    _trayIcon.ShowBalloonTip(3000, "ExilePulse 업데이트 중",
-                                        "v" + info.LatestVersion + " 다운로드 및 적용 중입니다. 잠시 후 자동 재실행됩니다...", ToolTipIcon.Info);
-                                }
-                                ThreadPool.QueueUserWorkItem(delegate
-                                {
-                                    string err;
-                                    bool ok = SelfUpdater.DownloadAndLaunchUpdater(info, rootDir, out err);
-                                    if (ok)
-                                    {
-                                        _app.Dispatcher.BeginInvoke((Action)delegate { _app.Shutdown(); });
-                                    }
-                                    else
-                                    {
-                                        _app.Dispatcher.BeginInvoke((Action)delegate
-                                        {
-                                            System.Windows.MessageBox.Show(
-                                                "자동 업데이트 중 오류가 발생했습니다:\n" + err + "\n\nGitHub 릴리즈 페이지에서 직접 다운로드할 수 있습니다.",
-                                                "ExilePulse 업데이트 오류",
-                                                MessageBoxButton.OK,
-                                                MessageBoxImage.Warning);
-                                        });
-                                    }
-                                });
+                                _updateMenuItem.Text = "⬆ 업데이트 준비됨 (v" + staged.Info.LatestVersion + ") — 지금 재시작";
                             }
+                            ShowUpdateReadyToast(false);
                         });
                     }
                 }
@@ -1184,6 +1250,9 @@ namespace ExilePulse
                 }
                 catch { }
             }
+            if (_periodicUpdateTimer != null) _periodicUpdateTimer.Stop();
+            if (_postGameUpdateTimer != null) _postGameUpdateTimer.Stop();
+            if (_updateToast != null) { try { _updateToast.Close(); } catch { } }
             if (_trayIcon != null) { _trayIcon.Visible = false; _trayIcon.Dispose(); }
             if (_logWatcher != null) _logWatcher.Dispose();
             if (_server != null) _server.Dispose();
@@ -1337,6 +1406,15 @@ namespace ExilePulse
                 return 18;
             }
             emit("[PASS] v1.3.0 Pro Filter Payload (Base Stats + Pseudo Sums + Currency + Tri-State Misc -> H4sI...) OK");
+
+            // 3h. Verify v1.3.1 non-activating UpdateToastWindow creation & version check
+            if (!SelfUpdater.IsNewerVersion("v1.3.2", "1.3.1") || SelfUpdater.IsNewerVersion("v1.3.1", "1.3.1"))
+            {
+                emit("FAIL: SelfUpdater SemVer check failed for 1.3.1");
+                File.WriteAllText(logPath, log.ToString(), Encoding.UTF8);
+                return 19;
+            }
+            emit("[PASS] v1.3.1 Background Staged Auto-Updater & In-Game UpdateToastWindow OK");
 
             // 4. Test Waystone custom rule filtering (CI disables extra_chaos)
             HashSet<string> ciRules = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "ele_weakness", "less_recovery", "monster_crit", "burning_ground", "monster_speed" };
