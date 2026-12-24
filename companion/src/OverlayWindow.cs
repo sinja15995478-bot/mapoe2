@@ -49,6 +49,7 @@ namespace ExilePulse
         private bool _suppressEvents;
         private DateTime _shownAtUtc = DateTime.MinValue;
         private int _liveLookupGen;
+        private bool _filtersDirty;
 
         // Live query & pagination state
         private string _lastLiveTradeUrl = "";
@@ -193,6 +194,11 @@ namespace ExilePulse
                 if (e.Key == Key.Escape)
                 {
                     Hide();
+                    e.Handled = true;
+                }
+                else if (e.Key == Key.Enter && _currentItem != null && !_currentItem.IsWaystone)
+                {
+                    RunOverlayLiveTradeLookup();
                     e.Handled = true;
                 }
             };
@@ -1296,8 +1302,8 @@ namespace ExilePulse
                 _repo.SavePrefs(_repo.Prefs);
             }
             RefreshLeagueButtonLabel();
-            SetStatus(AccentGold, "리그 전환 → " + leagues[idx].Value + " · 재조회 중...");
             ScheduleLiveLookup(100);
+            SetStatus(AccentGold, "리그 변경됨 (" + leagues[idx].Value + ") — [↻ 다시 검색] 클릭 시 조회");
         }
 
         private static int? ParseOptionalInt(TextBox tb)
@@ -1412,6 +1418,7 @@ namespace ExilePulse
             RefreshBasicFilterLabels();
             RefreshRightFilterButtons();
             RefreshLeagueButtonLabel();
+            SetResearchButtonState(false, false);
 
             _allResultIds = new List<string>();
             _loadedListings = new List<Dictionary<string, object>>();
@@ -2429,15 +2436,45 @@ namespace ExilePulse
             }
         }
 
+        private void SetResearchButtonState(bool dirty, bool busy)
+        {
+            _filtersDirty = dirty;
+            if (_btnResearch == null) return;
+            if (busy)
+            {
+                _btnResearch.IsEnabled = false;
+                _btnResearch.Content = "⏳  실시간 거래소 조회 중...";
+                _btnResearch.Background = BrushFromHex("#131D2B");
+                _btnResearch.BorderBrush = BrushFromHex("#243A54");
+                _btnResearch.Foreground = BrushFromHex(TextSecondary);
+            }
+            else if (dirty)
+            {
+                _btnResearch.IsEnabled = true;
+                _btnResearch.Content = "↻  다시 검색  (조건 변경됨 · Enter)";
+                _btnResearch.Background = BrushFromHex("#133854");
+                _btnResearch.BorderBrush = BrushFromHex(AccentCyan);
+                _btnResearch.Foreground = BrushFromHex("#E0F2FE");
+            }
+            else
+            {
+                _btnResearch.IsEnabled = true;
+                _btnResearch.Content = "↻  다시 검색";
+                _btnResearch.Background = BrushFromHex("#102234");
+                _btnResearch.BorderBrush = BrushFromHex("#256FA0");
+                _btnResearch.Foreground = BrushFromHex("#7DD3FC");
+            }
+        }
+
         private void ScheduleLiveLookup(int delayMs)
         {
+            // Manual search mode: never fire automatic Trade API calls on every checkbox/slider tweak (prevents HTTP 429 rate limits!)
             _lastLiveTradeUrl = "";
             _lastLiveResult = null;
+            if (_debounceTimer != null) _debounceTimer.Stop();
             CaptureOverlaySnapshot();
-            if (_debounceTimer == null) return;
-            _debounceTimer.Stop();
-            _debounceTimer.Interval = TimeSpan.FromMilliseconds(Math.Max(80, delayMs));
-            _debounceTimer.Start();
+            SetResearchButtonState(true, false);
+            SetStatus(AccentGold, "조건 변경됨 — [↻ 다시 검색] 또는 Enter 를 눌러 조회");
         }
 
         private void RunOverlayLiveTradeLookup()
@@ -2452,6 +2489,7 @@ namespace ExilePulse
             CurrenciesData curData = _repo.Currencies;
 
             RefreshLeagueButtonLabel();
+            SetResearchButtonState(false, true);
             _priceSourceLabel.Text = "조회 중";
             SetStatus(AccentCyan, string.Format("[{0}] 실시간 거래소 매물 조회 중...", leagueKo));
             _btnLoadMore.Visibility = Visibility.Collapsed;
@@ -2472,6 +2510,7 @@ namespace ExilePulse
                 Dispatcher.BeginInvoke((Action)delegate
                 {
                     if (myGen != _liveLookupGen) return;
+                    SetResearchButtonState(false, false);
 
                     if (res != null && res.ContainsKey("tradeUrl"))
                         _lastLiveTradeUrl = Convert.ToString(res["tradeUrl"]);
