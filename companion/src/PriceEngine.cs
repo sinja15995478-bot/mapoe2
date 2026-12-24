@@ -380,49 +380,119 @@ namespace ExilePulse
         {
             if (item == null) return null;
             string cls = (item.ItemClass ?? "").Trim().ToLowerInvariant();
+            string clsNoSpace = cls.Replace(" ", "").Replace("-", "");
             string btype = (item.BaseType ?? "").Trim().ToLowerInvariant();
+            string btypeNoSpace = btype.Replace(" ", "").Replace("-", "");
 
-            if (cls.Contains("반지") || cls.Contains("ring")) return "accessory.ring";
-            if (cls.Contains("목걸이") || cls.Contains("amulet")) return "accessory.amulet";
-            if (cls.Contains("허리띠") || cls.Contains("belt")) return "accessory.belt";
-            if (cls.Contains("투구") || cls.Contains("helmet")) return "armour.helmet";
-            if (cls.Contains("갑옷") || cls.Contains("body armour")) return "armour.chest";
-            if (cls.Contains("장갑") || cls.Contains("glove")) return "armour.gloves";
-            if (cls.Contains("장화") || cls.Contains("boot")) return "armour.boots";
-            if (cls.Contains("화살통") || cls.Contains("quiver")) return "armour.quiver";
-            if (cls.Contains("집중구") || cls.Contains("foci") || cls.Contains("focus")) return "armour.focus";
-            if (cls.Contains("버클러") || cls.Contains("buckler")) return "armour.buckler";
-            if (cls.Contains("방패") || cls.Contains("shield")) return "armour.shield";
-            if (cls.Contains("활") || cls.Contains("bow")) return "weapon.bow";
-            if (cls.Contains("석궁") || cls.Contains("crossbow")) return "weapon.crossbow";
-            if (cls.Contains("육척봉") || cls.Contains("quarterst")) return "weapon.warstaff";
-            if (cls.Contains("마법봉") || cls.Contains("wand")) return "weapon.wand";
-            if (cls.Contains("셉터") || cls.Contains("sceptre")) return "weapon.sceptre";
-            if (cls.Contains("지팡이") || cls.Contains("staves") || cls.Contains("staff")) return "weapon.staff";
-            if (cls.Contains("한손 철퇴") || cls.Contains("one hand mace")) return "weapon.onemace";
-            if (cls.Contains("양손 철퇴") || cls.Contains("two hand mace")) return "weapon.twomace";
-            if (cls.Contains("한손검") || cls.Contains("one hand sword")) return "weapon.onesword";
-            if (cls.Contains("양손검") || cls.Contains("two hand sword")) return "weapon.twosword";
-            if (cls.Contains("한손 도끼") || cls.Contains("one hand axe")) return "weapon.oneaxe";
-            if (cls.Contains("양손 도끼") || cls.Contains("two hand axe")) return "weapon.twoaxe";
-            if (cls.Contains("창") || cls.Contains("spear")) return "weapon.spear";
-            if (cls.Contains("단검") || cls.Contains("dagger")) return "weapon.dagger";
-            if (cls.Contains("클로") || cls.Contains("claw")) return "weapon.claw";
-            if (cls.Contains("주얼") || cls.Contains("jewel")) return "jewel";
-            if (cls.Contains("경로석") || cls.Contains("waystone")) return "map.waystone";
-            if (cls.Contains("서판") || cls.Contains("tablet")) return "map.tablet";
-            if (cls.Contains("호신부") || cls.Contains("charm")) return "flask.charm";
-            if (cls.Contains("생명력 플라스크") || cls.Contains("life flask")) return "flask.life";
-            if (cls.Contains("마나 플라스크") || cls.Contains("mana flask")) return "flask.mana";
+            // Accessories
+            if (clsNoSpace.Contains("반지") || clsNoSpace.Contains("ring")) return "accessory.ring";
+            if (clsNoSpace.Contains("목걸이") || clsNoSpace.Contains("amulet")) return "accessory.amulet";
+            if (clsNoSpace.Contains("허리띠") || clsNoSpace.Contains("belt")) return "accessory.belt";
 
-            // Fallback inference from base type
-            if (btype.Contains("반지") || btype.Contains("ring")) return "accessory.ring";
-            if (btype.Contains("목걸이") || btype.Contains("amulet")) return "accessory.amulet";
-            if (btype.Contains("허리띠") || btype.Contains("belt")) return "accessory.belt";
-            if (btype.Contains("장화") || btype.Contains("boots") || btype.Contains("greaves") || btype.Contains("shoes")) return "armour.boots";
-            if (btype.Contains("장갑") || btype.Contains("gloves") || btype.Contains("gauntlets")) return "armour.gloves";
-            if (btype.Contains("활") || btype.Contains("bow")) return "weapon.bow";
+            // Armour & Off-hand
+            if (clsNoSpace.Contains("투구") || clsNoSpace.Contains("helmet")) return "armour.helmet";
+            if (clsNoSpace.Contains("갑옷") || clsNoSpace.Contains("bodyarmour")) return "armour.chest";
+            if (clsNoSpace.Contains("장갑") || clsNoSpace.Contains("glove")) return "armour.gloves";
+            if (clsNoSpace.Contains("장화") || clsNoSpace.Contains("boot")) return "armour.boots";
+            if (clsNoSpace.Contains("화살통") || clsNoSpace.Contains("quiver")) return "armour.quiver";
+            if (clsNoSpace.Contains("집중구") || clsNoSpace.Contains("foci") || clsNoSpace.Contains("focus")) return "armour.focus";
+            if (clsNoSpace.Contains("버클러") || clsNoSpace.Contains("buckler")) return "armour.buckler";
+            if (clsNoSpace.Contains("방패") || clsNoSpace.Contains("shield") || clsNoSpace.Contains("targe")) return "armour.shield";
+
+            // Weapons (whitespace-normalized so "양손 검" == "양손검", "one-hand sword" == "onehandsword")
+            if (clsNoSpace.Contains("석궁") || clsNoSpace.Contains("crossbow")) return "weapon.crossbow";
+            if (clsNoSpace.Contains("활") || clsNoSpace.Contains("bow")) return "weapon.bow";
+            if (clsNoSpace.Contains("육척봉") || clsNoSpace.Contains("quarterst")) return "weapon.warstaff";
+            if (clsNoSpace.Contains("마법봉") || clsNoSpace.Contains("wand")) return "weapon.wand";
+            if (clsNoSpace.Contains("셉터") || clsNoSpace.Contains("sceptre")) return "weapon.sceptre";
+            if (clsNoSpace.Contains("지팡이") || clsNoSpace.Contains("staves") || clsNoSpace.Contains("staff")) return "weapon.staff";
+            if (clsNoSpace.Contains("한손철퇴") || clsNoSpace.Contains("onehandmace")) return "weapon.onemace";
+            if (clsNoSpace.Contains("양손철퇴") || clsNoSpace.Contains("twohandmace")) return "weapon.twomace";
+            if (clsNoSpace.Contains("한손검") || clsNoSpace.Contains("onehandsword")) return "weapon.onesword";
+            if (clsNoSpace.Contains("양손검") || clsNoSpace.Contains("twohandsword")) return "weapon.twosword";
+            if (clsNoSpace.Contains("한손도끼") || clsNoSpace.Contains("onehandaxe")) return "weapon.oneaxe";
+            if (clsNoSpace.Contains("양손도끼") || clsNoSpace.Contains("twohandaxe")) return "weapon.twoaxe";
+            if (clsNoSpace == "창" || clsNoSpace.Contains("spear")) return "weapon.spear";
+            if (clsNoSpace.Contains("도리깨") || clsNoSpace.Contains("flail")) return "weapon.flail";
+            if (clsNoSpace.Contains("단검") || clsNoSpace.Contains("dagger")) return "weapon.dagger";
+            if (clsNoSpace.Contains("클로") || clsNoSpace.Contains("claw")) return "weapon.claw";
+            if (clsNoSpace.Contains("부적") || clsNoSpace.Contains("talisman")) return "weapon.talisman";
+            if (clsNoSpace.Contains("낚싯대") || clsNoSpace.Contains("fishingrod")) return "weapon.rod";
+            if (clsNoSpace == "덫" || clsNoSpace.Contains("trap")) return "weapon.trap";
+
+            // Jewels, Flasks, Charms, Gems, Endgame, Relics
+            if (clsNoSpace.Contains("주얼") || clsNoSpace.Contains("jewel")) return "jewel";
+            if (clsNoSpace.Contains("호신부") || clsNoSpace.Contains("charm")) return "flask.charm";
+            if (clsNoSpace.Contains("생명력플라스크") || clsNoSpace.Contains("lifeflask")) return "flask.life";
+            if (clsNoSpace.Contains("마나플라스크") || clsNoSpace.Contains("manaflask")) return "flask.mana";
+            if (clsNoSpace.Contains("스킬젬") || clsNoSpace.Contains("skillgem")) return "gem.activegem";
+            if (clsNoSpace.Contains("보조젬") || clsNoSpace.Contains("supportgem")) return "gem.supportgem";
+            if (clsNoSpace.Contains("메타젬") || clsNoSpace.Contains("metagem")) return "gem.metagem";
+            if (clsNoSpace.Contains("경로석") || clsNoSpace.Contains("waystone")) return "map.waystone";
+            if (clsNoSpace.Contains("서판") || clsNoSpace.Contains("tablet")) return "map.tablet";
+            if (clsNoSpace.Contains("일지") || clsNoSpace.Contains("logbook")) return "map.logbook";
+            if (clsNoSpace.Contains("균열석") || clsNoSpace.Contains("breachstone")) return "map.breachstone";
+            if (clsNoSpace.Contains("바리야") || clsNoSpace.Contains("barya")) return "map.barya";
+            if (clsNoSpace.Contains("지도조각") || clsNoSpace.Contains("fragment")) return "map.fragment";
+            if (clsNoSpace.Contains("유물") || clsNoSpace.Contains("relic")) return "sanctum.relic";
+            if (clsNoSpace.Contains("징조") || clsNoSpace.Contains("omen")) return "currency.omen";
+            if (clsNoSpace.Contains("영혼핵") || clsNoSpace.Contains("soulcore")) return "currency.soulcore";
+            if (clsNoSpace.Contains("룬") || clsNoSpace.Contains("rune")) return "currency.rune";
+            if (clsNoSpace.Contains("우상") || clsNoSpace.Contains("idol")) return "currency.idol";
+
+            // Fallback inference from base type when ItemClass header was missing
+            if (btypeNoSpace.Contains("반지") || btypeNoSpace.Contains("ring")) return "accessory.ring";
+            if (btypeNoSpace.Contains("목걸이") || btypeNoSpace.Contains("amulet")) return "accessory.amulet";
+            if (btypeNoSpace.Contains("허리띠") || btypeNoSpace.Contains("belt")) return "accessory.belt";
+            if (btypeNoSpace.Contains("장화") || btypeNoSpace.Contains("신발") || btypeNoSpace.Contains("각반") || btypeNoSpace.Contains("boots") || btypeNoSpace.Contains("greaves") || btypeNoSpace.Contains("shoes")) return "armour.boots";
+            if (btypeNoSpace.Contains("장갑") || btypeNoSpace.Contains("건틀릿") || btypeNoSpace.Contains("gloves") || btypeNoSpace.Contains("gauntlets")) return "armour.gloves";
+            if (btypeNoSpace.Contains("대검") || btypeNoSpace.Contains("장검") || btypeNoSpace.Contains("클레이모어") || btypeNoSpace.Contains("greatsword") || btypeNoSpace.Contains("longsword")) return "weapon.twosword";
+            if (btypeNoSpace.Contains("석궁") || btypeNoSpace.Contains("crossbow")) return "weapon.crossbow";
+            if (btypeNoSpace.Contains("활") || btypeNoSpace.Contains("bow")) return "weapon.bow";
             return null;
+        }
+
+        public static string GetCategoryDisplayLabel(string categoryOpt)
+        {
+            if (string.IsNullOrEmpty(categoryOpt)) return "모든 베이스";
+            switch (categoryOpt)
+            {
+                case "weapon.twosword": return "양손검";
+                case "weapon.onesword": return "한손검";
+                case "weapon.twoaxe": return "양손 도끼";
+                case "weapon.oneaxe": return "한손 도끼";
+                case "weapon.twomace": return "양손 철퇴";
+                case "weapon.onemace": return "한손 철퇴";
+                case "weapon.spear": return "창";
+                case "weapon.flail": return "도리깨";
+                case "weapon.warstaff": return "육척봉";
+                case "weapon.bow": return "활";
+                case "weapon.crossbow": return "석궁";
+                case "weapon.wand": return "마법봉";
+                case "weapon.sceptre": return "셉터";
+                case "weapon.staff": return "지팡이";
+                case "weapon.dagger": return "단검";
+                case "weapon.claw": return "클로";
+                case "weapon.talisman": return "부적";
+                case "armour.helmet": return "투구";
+                case "armour.chest": return "갑옷";
+                case "armour.gloves": return "장갑";
+                case "armour.boots": return "장화";
+                case "armour.quiver": return "화살통";
+                case "armour.shield": return "방패";
+                case "armour.buckler": return "버클러";
+                case "armour.focus": return "집중구";
+                case "accessory.ring": return "반지";
+                case "accessory.amulet": return "목걸이";
+                case "accessory.belt": return "허리띠";
+                case "jewel": return "주얼";
+                case "flask.charm": return "호신부";
+                case "flask.life": return "생명력 플라스크";
+                case "flask.mana": return "마나 플라스크";
+                case "map.tablet": return "서판";
+                case "sanctum.relic": return "유물";
+                default: return categoryOpt;
+            }
         }
 
         private static string HttpGetText(string url, int timeoutMs)
@@ -907,17 +977,39 @@ namespace ExilePulse
             else
             {
                 // Rare / Magic equipment: prefer slot category unless exactBase is checked!
-                if (exactBase && !string.IsNullOrEmpty(cleanBase) && (validTypes == null || validTypes.Count == 0 || validTypes.Contains(cleanBase)))
+                string matchedBase = null;
+                if (!string.IsNullOrEmpty(cleanBase))
                 {
-                    query["type"] = cleanBase;
+                    if (validTypes == null || validTypes.Count == 0 || validTypes.Contains(cleanBase))
+                    {
+                        matchedBase = cleanBase;
+                    }
+                    else if (item.Rarity == "Magic" && validTypes != null)
+                    {
+                        // Korean/English Magic items combine prefix+base+suffix on one line (e.g. "황제의 대검 - 거신") -> match longest valid base!
+                        string best = null;
+                        foreach (string vt in validTypes)
+                        {
+                            if (!string.IsNullOrEmpty(vt) && vt.Length >= 2 && cleanBase.IndexOf(vt, StringComparison.OrdinalIgnoreCase) >= 0)
+                            {
+                                if (best == null || vt.Length > best.Length) best = vt;
+                            }
+                        }
+                        matchedBase = best;
+                    }
+                }
+
+                if (exactBase && !string.IsNullOrEmpty(matchedBase))
+                {
+                    query["type"] = matchedBase;
                 }
                 else if (!string.IsNullOrEmpty(catOpt))
                 {
                     typeFilters["category"] = new Dictionary<string, object> { { "option", catOpt } };
                 }
-                else if (!string.IsNullOrEmpty(cleanBase) && (validTypes == null || validTypes.Count == 0 || validTypes.Contains(cleanBase)))
+                else if (!string.IsNullOrEmpty(matchedBase))
                 {
-                    query["type"] = cleanBase;
+                    query["type"] = matchedBase;
                 }
 
                 string rarityOpt = !string.IsNullOrEmpty(opts.RarityOverride) ? opts.RarityOverride : "nonunique";

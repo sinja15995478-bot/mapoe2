@@ -232,25 +232,43 @@ window.ExilePricing = (function () {
   }
 
   function resolveCategoryOption(item) {
-    const cls = (item.itemClass || '').toLowerCase();
-    const bt = (item.baseType || '').toLowerCase();
+    const cls = (item.itemClass || '').toLowerCase().replace(/[\s-]+/g, '');
+    const bt = (item.baseType || '').toLowerCase().replace(/[\s-]+/g, '');
     if (cls.includes('반지') || cls.includes('ring') || bt.includes('반지') || bt.includes('ring')) return 'accessory.ring';
     if (cls.includes('목걸이') || cls.includes('amulet')) return 'accessory.amulet';
     if (cls.includes('허리띠') || cls.includes('belt')) return 'accessory.belt';
     if (cls.includes('장화') || cls.includes('boot')) return 'armour.boots';
     if (cls.includes('장갑') || cls.includes('glove')) return 'armour.gloves';
     if (cls.includes('투구') || cls.includes('helmet')) return 'armour.helmet';
-    if (cls.includes('갑옷') || cls.includes('body armour')) return 'armour.chest';
+    if (cls.includes('갑옷') || cls.includes('bodyarmour')) return 'armour.chest';
     if (cls.includes('화살통') || cls.includes('quiver')) return 'armour.quiver';
-    if (cls.includes('집중구') || cls.includes('focus')) return 'armour.focus';
-    if (cls.includes('방패') || cls.includes('shield')) return 'armour.shield';
-    if (cls.includes('활') || cls.includes('bow')) return 'weapon.bow';
+    if (cls.includes('집중구') || cls.includes('focus') || cls.includes('foci')) return 'armour.focus';
+    if (cls.includes('버클러') || cls.includes('buckler')) return 'armour.buckler';
+    if (cls.includes('방패') || cls.includes('shield') || cls.includes('targe')) return 'armour.shield';
     if (cls.includes('석궁') || cls.includes('crossbow')) return 'weapon.crossbow';
+    if (cls.includes('활') || cls.includes('bow')) return 'weapon.bow';
     if (cls.includes('육척봉') || cls.includes('quarterst')) return 'weapon.warstaff';
     if (cls.includes('마법봉') || cls.includes('wand')) return 'weapon.wand';
     if (cls.includes('셉터') || cls.includes('sceptre')) return 'weapon.sceptre';
-    if (cls.includes('지팡이') || cls.includes('staff')) return 'weapon.staff';
+    if (cls.includes('지팡이') || cls.includes('staves') || cls.includes('staff')) return 'weapon.staff';
+    if (cls.includes('한손검') || cls.includes('onehandsword')) return 'weapon.onesword';
+    if (cls.includes('양손검') || cls.includes('twohandsword')) return 'weapon.twosword';
+    if (cls.includes('한손도끼') || cls.includes('onehandaxe')) return 'weapon.oneaxe';
+    if (cls.includes('양손도끼') || cls.includes('twohandaxe')) return 'weapon.twoaxe';
+    if (cls.includes('한손철퇴') || cls.includes('onehandmace')) return 'weapon.onemace';
+    if (cls.includes('양손철퇴') || cls.includes('twohandmace')) return 'weapon.twomace';
+    if (cls === '창' || cls.includes('spear')) return 'weapon.spear';
+    if (cls.includes('도리깨') || cls.includes('flail')) return 'weapon.flail';
+    if (cls.includes('단검') || cls.includes('dagger')) return 'weapon.dagger';
+    if (cls.includes('클로') || cls.includes('claw')) return 'weapon.claw';
+    if (cls.includes('부적') || cls.includes('talisman')) return 'weapon.talisman';
     if (cls.includes('주얼') || cls.includes('jewel')) return 'jewel';
+    if (cls.includes('호신부') || cls.includes('charm')) return 'flask.charm';
+    if (cls.includes('생명력플라스크') || cls.includes('lifeflask')) return 'flask.life';
+    if (cls.includes('마나플라스크') || cls.includes('manaflask')) return 'flask.mana';
+    if (cls.includes('서판') || cls.includes('tablet')) return 'map.tablet';
+    if (cls.includes('유물') || cls.includes('relic')) return 'sanctum.relic';
+    if (bt.includes('대검') || bt.includes('장검') || bt.includes('greatsword') || bt.includes('longsword')) return 'weapon.twosword';
     return null;
   }
 

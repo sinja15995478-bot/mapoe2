@@ -1416,6 +1416,20 @@ namespace ExilePulse
             }
             emit("[PASS] v1.3.1 Background Staged Auto-Updater & In-Game UpdateToastWindow OK");
 
+            // 3i. Verify Korean spaced item classes ("양손 검", "한손 검", "양손 철퇴", "창") resolve to exact Trade2 category IDs
+            ParsedItem twoSword = new ParsedItem { ItemClass = "양손 검", BaseType = "황제의 대검 - 거신", Rarity = "Magic" };
+            ParsedItem oneSword = new ParsedItem { ItemClass = "한손 검", BaseType = "성역 칼날", Rarity = "Rare" };
+            ParsedItem spearIt = new ParsedItem { ItemClass = "창", BaseType = "철창날 창", Rarity = "Rare" };
+            if (PriceEngine.ResolveCategoryOption(twoSword) != "weapon.twosword" ||
+                PriceEngine.ResolveCategoryOption(oneSword) != "weapon.onesword" ||
+                PriceEngine.ResolveCategoryOption(spearIt) != "weapon.spear")
+            {
+                emit("FAIL: Korean spaced weapon category resolution failed.");
+                File.WriteAllText(logPath, log.ToString(), Encoding.UTF8);
+                return 20;
+            }
+            emit("[PASS] v1.3.2 Korean Spaced Item Category Mapping (양손 검 -> weapon.twosword, 한손 검 -> weapon.onesword) OK");
+
             // 4. Test Waystone custom rule filtering (CI disables extra_chaos)
             HashSet<string> ciRules = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "ele_weakness", "less_recovery", "monster_crit", "burning_ground", "monster_speed" };
             SampleItemData wsSample = null;

@@ -615,12 +615,13 @@ namespace ExilePulse
             r1.Children.Add(_btnBaseMode);
 
             _btnRarityMode = MakeFilterBoxButton("희귀도: 비고유");
-            _btnRarityMode.ToolTip = "클릭 시 희귀도 필터 전환 (비고유 / 모두 / 희귀 / 고유)";
+            _btnRarityMode.ToolTip = "클릭 시 희귀도 필터 전환 (비고유 / 희귀 / 마법 / 고유 / 모두)";
             _btnRarityMode.Click += delegate
             {
-                if (_rarityMode == "nonunique") _rarityMode = "any";
-                else if (_rarityMode == "any") _rarityMode = "rare";
-                else if (_rarityMode == "rare") _rarityMode = "unique";
+                if (_rarityMode == "nonunique") _rarityMode = "rare";
+                else if (_rarityMode == "rare") _rarityMode = "magic";
+                else if (_rarityMode == "magic") _rarityMode = "unique";
+                else if (_rarityMode == "unique") _rarityMode = "any";
                 else _rarityMode = "nonunique";
                 RefreshBasicFilterLabels();
                 ScheduleLiveLookup(200);
@@ -1212,9 +1213,11 @@ namespace ExilePulse
         {
             if (_btnBaseMode != null)
             {
+                string catOpt = PriceEngine.ResolveCategoryOption(_currentItem);
+                string catLbl = PriceEngine.GetCategoryDisplayLabel(catOpt);
                 string baseLbl = _exactBase && _currentItem != null && !string.IsNullOrEmpty(_currentItem.BaseType)
                     ? ("베이스: " + _currentItem.BaseType)
-                    : "모든 베이스";
+                    : ("유형: " + catLbl);
                 _btnBaseMode.Content = baseLbl;
                 _btnBaseMode.Foreground = BrushFromHex(_exactBase ? AccentCyan : TextPrimary);
                 _btnBaseMode.BorderBrush = BrushFromHex(_exactBase ? "#2B6A96" : BorderHair);
@@ -1223,7 +1226,8 @@ namespace ExilePulse
             {
                 string rLbl = _rarityMode == "unique" ? "희귀도: 고유"
                     : (_rarityMode == "rare" ? "희귀도: 희귀"
-                    : (_rarityMode == "any" ? "희귀도: 모두" : "희귀도: 비고유"));
+                    : (_rarityMode == "magic" ? "희귀도: 마법"
+                    : (_rarityMode == "any" ? "희귀도: 모두" : "희귀도: 비고유")));
                 _btnRarityMode.Content = rLbl;
             }
             if (_runeSocketText != null)
