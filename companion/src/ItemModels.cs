@@ -358,6 +358,11 @@ namespace ExilePulse
 
     public class TradeSearchOptions
     {
+        public TradeSearchOptions()
+        {
+            InstantBuyoutOnly = true;
+        }
+
         public bool ExactBase { get; set; }
         public bool InstantBuyoutOnly { get; set; }
         public string CurrencyFilter { get; set; } // "", "exalted", "chaos", "divine"

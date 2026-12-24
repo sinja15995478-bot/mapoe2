@@ -63,7 +63,7 @@ namespace ExilePulse
 
         // Search filter state
         private bool _exactBase;
-        private bool _instantBuyoutOnly;
+        private bool _instantBuyoutOnly = true;
         private string _currencyFilter = ""; // "", "exalted", "chaos", "divine"
         private string _rarityMode = "nonunique"; // "nonunique", "any", "rare", "unique"
         private bool? _filterCorrupted;
@@ -2512,7 +2512,9 @@ namespace ExilePulse
                             _listingsContainer.Children.Clear();
                             _listingsContainer.Children.Add(new TextBlock
                             {
-                                Text = "일치하는 매물이 0건입니다.\n왼쪽 옵션 체크를 1~2개 해제하거나 [-10%]를 눌러 조건을 완화해 보세요.",
+                                Text = _instantBuyoutOnly
+                                    ? "즉시 구입 매물이 0건입니다.\n상단 [즉시 구입만 ▾]을 눌러 직거래 포함으로 전환하거나 왼쪽 옵션을 완화해 보세요."
+                                    : "일치하는 매물이 0건입니다.\n왼쪽 옵션 체크를 1~2개 해제하거나 [-10%]를 눌러 조건을 완화해 보세요.",
                                 Foreground = BrushFromHex(AccentGold),
                                 FontSize = 11,
                                 TextWrapping = TextWrapping.Wrap,

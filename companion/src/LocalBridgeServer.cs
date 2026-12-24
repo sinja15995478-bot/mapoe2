@@ -500,7 +500,7 @@ namespace ExilePulse
                             }
                         }
                         bool exactB = reqObj.ContainsKey("exactBase") && reqObj["exactBase"] != null && Convert.ToBoolean(reqObj["exactBase"]);
-                        bool secOnly = reqObj.ContainsKey("securableOnly") && reqObj["securableOnly"] != null && Convert.ToBoolean(reqObj["securableOnly"]);
+                        bool secOnly = !(reqObj.ContainsKey("securableOnly") && reqObj["securableOnly"] != null && !Convert.ToBoolean(reqObj["securableOnly"]));
                         preferKr = PriceEngine.IsKoreanItem(parsed);
                         payload = PriceEngine.BuildTradeSearchPayload(parsed, true, exactB, secOnly);
                     }

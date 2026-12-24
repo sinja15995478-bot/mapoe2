@@ -18,6 +18,7 @@
     bridgeOnline: false,
     bridgeInfo: null,
     activeLeague: '',
+    overlaySecurableOnly: true,
     currentZone: '',
     chatChannel: 'general',
     chatClientId: localStorage.getItem('exilepulse_chat_cid') || ('u_' + Math.random().toString(36).slice(2, 8)),

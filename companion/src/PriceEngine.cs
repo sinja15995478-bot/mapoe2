@@ -333,7 +333,7 @@ namespace ExilePulse
 
         public static string BuildOfficialTradeUrl(ParsedItem item, string league)
         {
-            return BuildDirectTradeUrl(item, league, false, false, false);
+            return BuildDirectTradeUrl(item, league, false, true, false);
         }
 
         public static string BuildOfficialTradeUrl(ParsedItem item, string league, string queryId)
@@ -345,7 +345,7 @@ namespace ExilePulse
             {
                 return origin + "/trade2/search/poe2/" + lg + "/" + Uri.EscapeDataString(queryId);
             }
-            return BuildDirectTradeUrl(item, league, false, false, false);
+            return BuildDirectTradeUrl(item, league, false, true, false);
         }
 
         private static readonly Regex RollRangeStripRx = new Regex(@"\(\s*-?[0-9]+(?:\.[0-9]+)?\s*[-–~]\s*-?[0-9]+(?:\.[0-9]+)?\s*\)", RegexOptions.Compiled);
@@ -1645,7 +1645,10 @@ namespace ExilePulse
                 // Strip potentially strict fields (type/filters) and keep stats + status
                 q.Remove("type");
                 q.Remove("filters");
-                q["status"] = new Dictionary<string, object> { { "option", "available" } };
+                if (!q.ContainsKey("status") || q["status"] == null)
+                {
+                    q["status"] = new Dictionary<string, object> { { "option", "securable" } };
+                }
                 return js.Serialize(clone);
             }
             catch { return null; }

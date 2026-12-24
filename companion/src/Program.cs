@@ -1430,6 +1430,17 @@ namespace ExilePulse
             }
             emit("[PASS] v1.3.2 Korean Spaced Item Category Mapping (양손 검 -> weapon.twosword, 한손 검 -> weapon.onesword) OK");
 
+            // 3j. Verify v1.3.3 default trade status is Instant Buyout ("securable")
+            Dictionary<string, object> defPayload = PriceEngine.BuildTradeSearchPayload(twoSword, false);
+            string defJson = new System.Web.Script.Serialization.JavaScriptSerializer().Serialize(defPayload);
+            if (!defJson.Contains("\"option\":\"securable\"") || !defJson.Contains("\"option\":\"weapon.twosword\""))
+            {
+                emit("FAIL: Default trade payload must use securable + weapon.twosword -> " + defJson);
+                File.WriteAllText(logPath, log.ToString(), Encoding.UTF8);
+                return 21;
+            }
+            emit("[PASS] v1.3.3 Default Instant Buyout (status=securable) + Category Filter OK");
+
             // 4. Test Waystone custom rule filtering (CI disables extra_chaos)
             HashSet<string> ciRules = new HashSet<string>(StringComparer.OrdinalIgnoreCase) { "ele_weakness", "less_recovery", "monster_crit", "burning_ground", "monster_speed" };
             SampleItemData wsSample = null;

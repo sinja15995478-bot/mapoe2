@@ -293,7 +293,7 @@ window.ExilePricing = (function () {
     });
 
     const query = {
-      status: { option: 'available' },
+      status: { option: 'securable' },
       stats: [{ type: 'and', filters }]
     };
 
