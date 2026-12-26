@@ -1,23 +1,23 @@
 {
   "baseCurrency": "exalted",
-  "divineToExalted": 333.3,
-  "updatedAt": "2026-12-26T03:33:44+09:00",
+  "divineToExalted": 347.2,
+  "updatedAt": "2026-12-26T09:38:15+09:00",
   "rates": [
     {
       "id": "divine",
       "nameKo": "신성한 오브",
       "nameEn": "Divine Orb",
       "short": "Div",
-      "exaltedValue": 333.3,
+      "exaltedValue": 347.2,
       "change24h": 0.0,
       "sparkline": [
-        296.2,
         292.1,
         298.2,
         312.4,
         314.0,
         316.9,
-        333.3
+        333.3,
+        347.2
       ],
       "color": "#f5c56b"
     },
@@ -44,16 +44,16 @@
       "nameKo": "카오스 오브",
       "nameEn": "Chaos Orb",
       "short": "Chaos",
-      "exaltedValue": 13.39,
-      "change24h": -19.6,
+      "exaltedValue": 13.72,
+      "change24h": -21.9,
       "sparkline": [
-        16.09,
-        13.96,
-        12.79,
-        11.97,
-        12.84,
-        13.93,
-        13.39
+        16.23,
+        14.07,
+        12.98,
+        12.49,
+        13.86,
+        14.26,
+        13.72
       ],
       "color": "#b992ff"
     },
@@ -62,16 +62,16 @@
       "nameKo": "소멸의 오브",
       "nameEn": "Orb of Annulment",
       "short": "Annul",
-      "exaltedValue": 122.29,
-      "change24h": 58.7,
+      "exaltedValue": 127.08,
+      "change24h": 39.2,
       "sparkline": [
-        89.42,
-        103.23,
-        117.34,
-        121.96,
-        133.16,
-        137.18,
-        122.29
+        95.59,
+        110.56,
+        126.28,
+        127.54,
+        143.51,
+        134.67,
+        127.08
       ],
       "color": "#7ecbff"
     },
@@ -80,16 +80,16 @@
       "nameKo": "기회의 오브",
       "nameEn": "Orb of Chance",
       "short": "Chance",
-      "exaltedValue": 12.8,
-      "change24h": 18.7,
+      "exaltedValue": 14.48,
+      "change24h": -13.1,
       "sparkline": [
-        10.75,
-        13.04,
-        19.93,
-        20.04,
-        17.68,
-        16.34,
-        12.8
+        15.84,
+        17.07,
+        22.13,
+        19.44,
+        18.98,
+        17.95,
+        14.48
       ],
       "color": "#ff9e5e"
     },
@@ -98,16 +98,16 @@
       "nameKo": "바알 오브",
       "nameEn": "Vaal Orb",
       "short": "Vaal",
-      "exaltedValue": 5.06,
-      "change24h": 3.5,
+      "exaltedValue": 4.54,
+      "change24h": -2.3,
       "sparkline": [
-        5.31,
-        5.83,
-        4.8,
-        4.61,
-        4.78,
-        5.78,
-        5.06
+        5.9,
+        5.72,
+        4.83,
+        4.7,
+        5.38,
+        5.38,
+        4.54
       ],
       "color": "#ff5d6c"
     },
@@ -116,16 +116,16 @@
       "nameKo": "연금술의 오브",
       "nameEn": "Orb of Alchemy",
       "short": "Alch",
-      "exaltedValue": 1.21,
-      "change24h": 2.8,
+      "exaltedValue": 1.13,
+      "change24h": -13.3,
       "sparkline": [
-        1.17,
-        1.28,
-        1.26,
-        1.53,
-        1.35,
+        1.24,
+        1.23,
+        1.36,
+        1.55,
+        1.32,
         1.2,
-        1.21
+        1.13
       ],
       "color": "#d6be7a"
     },
@@ -134,16 +134,16 @@
       "nameKo": "상급 쥬얼러 오브",
       "nameEn": "Greater Jeweller's Orb",
       "short": "G.Jewel",
-      "exaltedValue": 1.54,
-      "change24h": -37.4,
+      "exaltedValue": 1.76,
+      "change24h": -47.0,
       "sparkline": [
-        3.1,
-        2.84,
-        2.08,
-        1.76,
+        3.08,
+        2.78,
+        1.98,
+        1.92,
         1.82,
-        1.64,
-        1.54
+        1.57,
+        1.76
       ],
       "color": "#6fe3b5"
     },
@@ -152,16 +152,16 @@
       "nameKo": "완벽한 쥬얼러 오브",
       "nameEn": "Perfect Jeweller's Orb",
       "short": "P.Jewel",
-      "exaltedValue": 138.02,
-      "change24h": -30.6,
+      "exaltedValue": 130.58,
+      "change24h": -36.2,
       "sparkline": [
-        201.14,
-        193.04,
-        171.43,
-        173.4,
-        159.09,
-        158.54,
-        138.02
+        206.86,
+        191.5,
+        173.27,
+        174.22,
+        162.42,
+        149.87,
+        130.58
       ],
       "color": "#4ff2d2"
     },
@@ -170,16 +170,16 @@
       "nameKo": "칼란드라의 거울",
       "nameEn": "Mirror of Kalandra",
       "short": "Mirror",
-      "exaltedValue": 649935.0,
-      "change24h": 44.7,
+      "exaltedValue": 688150.4,
+      "change24h": 54.0,
       "sparkline": [
-        438186.19,
-        476906.48,
-        624331.09,
-        674775.28,
-        679267.2,
-        651013.06,
-        649935.0
+        459764.71,
+        548268.63,
+        672781.72,
+        717234.73,
+        697621.79,
+        681672.32,
+        688150.4
       ],
       "color": "#9be7ff"
     }
