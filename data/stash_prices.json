@@ -5,7 +5,7 @@
       "nameKo": "신성한 오브",
       "nameEn": "Divine Orb",
       "category": "currency",
-      "exaltedValue": 354.1
+      "exaltedValue": 362.1
     },
     {
       "nameKo": "엑잘티드 오브",
@@ -17,67 +17,67 @@
       "nameKo": "카오스 오브",
       "nameEn": "Chaos Orb",
       "category": "currency",
-      "exaltedValue": 15.0
+      "exaltedValue": 15.48
     },
     {
       "nameKo": "소멸의 오브",
       "nameEn": "Orb of Annulment",
       "category": "currency",
-      "exaltedValue": 135.97
+      "exaltedValue": 139.23
     },
     {
       "nameKo": "기회의 오브",
       "nameEn": "Orb of Chance",
       "category": "currency",
-      "exaltedValue": 14.26
+      "exaltedValue": 14.64
     },
     {
       "nameKo": "바알 오브",
       "nameEn": "Vaal Orb",
       "category": "currency",
-      "exaltedValue": 5.02
+      "exaltedValue": 4.88
     },
     {
       "nameKo": "연금술의 오브",
       "nameEn": "Orb of Alchemy",
       "category": "currency",
-      "exaltedValue": 1.57
+      "exaltedValue": 1.22
     },
     {
       "nameKo": "상급 쥬얼러 오브",
       "nameEn": "Greater Jeweller's Orb",
       "category": "currency",
-      "exaltedValue": 1.76
+      "exaltedValue": 1.78
     },
     {
       "nameKo": "완벽한 쥬얼러 오브",
       "nameEn": "Perfect Jeweller's Orb",
       "category": "currency",
-      "exaltedValue": 141.57
+      "exaltedValue": 130.39
     },
     {
       "nameKo": "칼란드라의 거울",
       "nameEn": "Mirror of Kalandra",
       "category": "currency",
-      "exaltedValue": 826823.5
+      "exaltedValue": 931683.3
     },
     {
       "nameKo": "유리직공의 방울",
       "nameEn": "Glassblower's Bauble",
       "category": "currency",
-      "exaltedValue": 2.45
+      "exaltedValue": 2.43
     },
     {
       "nameKo": "세공사의 프리즘",
       "nameEn": "Gemcutter's Prism",
       "category": "currency",
-      "exaltedValue": 3.63
+      "exaltedValue": 3.73
     },
     {
       "nameKo": "아자파의 영혼핵",
       "nameEn": "Soul Core of Azcapa",
       "category": "socketable",
-      "exaltedValue": 481.58
+      "exaltedValue": 485.21
     },
     {
       "nameKo": "치카틀의 영혼핵",
@@ -89,25 +89,25 @@
       "nameKo": "지콰니의 영혼핵",
       "nameEn": "Soul Core of Jiquani",
       "category": "socketable",
-      "exaltedValue": 300.42
+      "exaltedValue": 298.04
     },
     {
       "nameKo": "철 룬",
       "nameEn": "Iron Rune",
       "category": "socketable",
-      "exaltedValue": 20.29
+      "exaltedValue": 18.04
     },
     {
       "nameKo": "폭풍 룬",
       "nameEn": "Storm Rune",
       "category": "socketable",
-      "exaltedValue": 6.65
+      "exaltedValue": 6.47
     },
     {
       "nameKo": "소멸의 징조",
       "nameEn": "Omen of Whittling",
       "category": "socketable",
-      "exaltedValue": 1706.76
+      "exaltedValue": 1734.46
     },
     {
       "nameKo": "절연된 감정의 증류액",
@@ -125,25 +125,25 @@
       "nameKo": "왕과의 알현",
       "nameEn": "An Audience with the King",
       "category": "endgame",
-      "exaltedValue": 203.75
+      "exaltedValue": 186.19
     },
     {
       "nameKo": "균열석",
       "nameEn": "Breachstone",
       "category": "endgame",
-      "exaltedValue": 343.9
+      "exaltedValue": 346.46
     },
     {
       "nameKo": "균열 파편",
       "nameEn": "Breach Splinter",
       "category": "endgame",
-      "exaltedValue": 0.99
+      "exaltedValue": 0.87
     },
     {
       "nameKo": "환영 조각",
       "nameEn": "Simulacrum Splinter",
       "category": "endgame",
-      "exaltedValue": 11.15
+      "exaltedValue": 11.7
     },
     {
       "nameKo": "경로석 (티어 15)",
