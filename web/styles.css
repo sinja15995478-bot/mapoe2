@@ -1896,3 +1896,9 @@ kbd {
 .wmh-verdict.fatal { background: rgba(241, 106, 115, 0.2); border: 1px solid #f16a73; color: #ff8e96; }
 .wmh-verdict.warn { background: rgba(223, 184, 107, 0.2); border: 1px solid #dfb86b; color: #f3cf82; }
 .wmh-verdict.safe { background: rgba(88, 214, 141, 0.18); border: 1px solid #58d68d; color: #7ae8a8; }
+
+#farmClock{color:#8fe6cd;font:600 14px ui-monospace,monospace;margin-left:8px}
+#farmMessage{font-size:12px;line-height:1.6;color:#efcd8c;margin-block:9px}
+#farmButtons{margin-top:10px}#farmButtons[hidden],#btnStashFarmSim[hidden]{display:none!important}
+#farmButtons button:disabled,#btnStashBulkCopy:disabled{opacity:.4;cursor:default}
+.stash-action-btns{flex-wrap:wrap}

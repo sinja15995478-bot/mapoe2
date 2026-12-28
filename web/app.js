@@ -1,5 +1,5 @@
 (function () {
-  const BRIDGE_BASE = window.location.port === '48290' ? '' : 'http://127.0.0.1:48290';
+  const BRIDGE_BASE = /^4829[0-9]$/.test(window.location.port) ? '' : 'http://127.0.0.1:48290';
   const DATA_PREFIX = '../data/';
 
   const state = {
@@ -35,7 +35,7 @@
     stashWebFallback: false,
     stashPricesCatalog: null,
     demoStashData: null,
-    webStashSnapshots: [],
+    
     webFarmRuns: 0,
     webOAuthToken: sessionStorage.getItem('exilepulse_poe_token') || '',
     webOAuthAccount: sessionStorage.getItem('exilepulse_poe_acct') || '',
@@ -75,6 +75,7 @@
 
       state.manifest = manifest;
       state.currencies = currencies;
+      state.stashPricesCatalog=await fetchJson(DATA_PREFIX+"stash_prices.json");
       state.modWeights = modWeights;
       state.waystones = waystones;
       state.cheatsheet = cheatsheet;
@@ -642,6 +643,7 @@
 
   // STASH NET WORTH & GGG OAUTH 2.1 PKCE (Pure Web via Cloudflare Worker Proxy + Local Bridge)
   function getPublicRedirectUri() {
+    if (!BRIDGE_BASE) return window.location.origin+'/oauth/callback';
     if (window.location.protocol === 'https:') {
       return window.location.origin + window.location.pathname;
     }
@@ -672,6 +674,14 @@
       return;
     }
 
+    if (!BRIDGE_BASE) {
+      try {
+        const data=await fetchJson('/api/stash/auth/start');
+        if(!data.ok || !data.authUrl) throw Error(data.error || '연동 설정을 확인하세요.');
+        window.location.assign(data.authUrl);
+      } catch(e) { document.getElementById('stashAuthSub').textContent=e.message; }
+      return;
+    }
     const verifierBytes = new Uint8Array(32);
     crypto.getRandomValues(verifierBytes);
     const verifier = base64UrlEncode(verifierBytes);
@@ -753,6 +763,7 @@
     document.getElementById('btnStashLogout').addEventListener('click', async () => {
       state.webOAuthToken = '';
       state.webOAuthAccount = '';
+      state.bridgeAccount=null;state.selectedStashTabs.clear();
       state.webLiveTabsCache = null;
       sessionStorage.removeItem('exilepulse_poe_token');
       sessionStorage.removeItem('exilepulse_poe_acct');
@@ -771,7 +782,7 @@
     });
 
     document.getElementById('btnStashApplyJson').addEventListener('click', async () => {
-      state.stashCustomJson = document.getElementById('stashCustomJsonInput').value.trim();
+      state.stashCustomJson = document.getElementById("stashCustomJsonInput").value.trim() || " ";
       await evaluateStash();
     });
 
@@ -784,42 +795,15 @@
 
     document.getElementById('btnStashRefresh').addEventListener('click', () => initStashTab());
 
-    document.getElementById('btnStashSnapshot').addEventListener('click', async () => {
-      if (state.stashWebFallback) {
-        const ev = evaluateStashClientFallback();
-        state.webStashSnapshots.push({
-          timeLabel: new Date().toTimeString().slice(0, 8),
-          timestampMs: Date.now(),
-          totalEx: ev.totalEx,
-          totalDiv: ev.totalDiv,
-          note: '수동 스냅샷'
-        });
-        state.stashEval = evaluateStashClientFallback();
-        document.getElementById('stashLastDropText').textContent = '📸 새 스냅샷이 기록되었습니다 (웹 단독 모드)';
-        renderStashEvaluation();
-        return;
-      }
-      try {
-        const res = await fetch(BRIDGE_BASE + '/api/stash/snapshot', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            league: (state.manifest && state.manifest.league) || 'Standard',
-            tabIds: Array.from(state.selectedStashTabs),
-            minExValue: Number(document.getElementById('stashMinExSelect').value) || 0,
-            note: '수동 스냅샷'
-          })
-        });
-        const data = await res.json();
-        if (data && data.ok) {
-          state.stashEval = data;
-          document.getElementById('stashLastDropText').textContent = '📸 새 스냅샷이 기록되었습니다 (' + new Date().toTimeString().slice(0, 8) + ')';
-          renderStashEvaluation();
-        }
-      } catch (_) {}
-    });
-
+    for(const [id,op] of Object.entries({farmStart:'start',farmPause:'pause',farmEnd:'end',btnStashSnapshot:'save'}))
+      elFarm(id).onclick=()=>farmAction(op);
+    setInterval(()=>{
+      if(!state.stashEval)return;
+      try{const s=journal(state.stashEval,'read');if(s.status==='running')elFarm('farmClock').textContent='측정 중  '+clockText(s.elapsed)}catch{}
+    },1000);
     document.getElementById('btnStashFarmSim').addEventListener('click', async () => {
+      if(state.stashEval?.sourceMode!=="demo" || state.webOAuthToken || state.bridgeAccount)return;
+      const attempt=++stashRequest;
       if (state.stashWebFallback && state.demoStashData) {
         state.webFarmRuns++;
         const addDrop = (tabId, typeLine, nameKo, qty) => {
@@ -832,14 +816,6 @@
         addDrop('tab_currency', 'Divine Orb', '신성한 오브', 1);
         addDrop('tab_currency', 'Exalted Orb', '엑잘티드 오브', 16);
         addDrop('tab_endgame', 'Breach Splinter', '균열 파편', 40);
-        const ev = evaluateStashClientFallback();
-        state.webStashSnapshots.push({
-          timeLabel: new Date().toTimeString().slice(0, 8),
-          timestampMs: Date.now(),
-          totalEx: ev.totalEx,
-          totalDiv: ev.totalDiv,
-          note: 'T15 맵 #' + state.webFarmRuns
-        });
         state.stashEval = evaluateStashClientFallback();
         document.getElementById('stashLastDropText').textContent = '✨ 획득 드랍: 신성한 오브 +1 · 엑잘티드 오브 +16 · 균열 파편 +40';
         renderStashEvaluation();
@@ -856,6 +832,7 @@
           })
         });
         const data = await res.json();
+        if(attempt!==stashRequest)return;
         if (data && data.ok) {
           state.stashEval = data;
           const drops = Array.isArray(data.recentDrops) ? data.recentDrops.join(' · ') : '';
@@ -885,6 +862,7 @@
     const guideUri = document.getElementById('guideRedirectUri');
     if (guideUri) guideUri.textContent = getPublicRedirectUri();
 
+    ++stashRequest;
     await checkWebOAuthCallback();
 
     // Pure Web OAuth mode (works on GitHub Pages / mobile without ExilePulse.exe!)
@@ -899,6 +877,7 @@
           headers: { Authorization: 'Bearer ' + state.webOAuthToken }
         });
         const tabsJson = await tabsRes.json();
+        if(!tabsRes.ok||!Array.isArray(tabsJson.stashes))throw Error("계정 창고 목록 조회 실패");
         const flat = [];
         const walk = (arr, prefix) => {
           (arr || []).forEach((t) => {
@@ -908,6 +887,7 @@
           });
         };
         walk(tabsJson.stashes || [], '');
+        if(state.tabIdentity!==state.webOAuthAccount)state.selectedStashTabs.clear();state.tabIdentity=state.webOAuthAccount;
         state.stashTabs = flat;
         if (state.selectedStashTabs.size === 0) {
           flat.slice(0, 4).forEach((t) => state.selectedStashTabs.add(t.id));
@@ -922,10 +902,10 @@
         document.getElementById('btnStashLogout').classList.remove('hidden');
 
         renderStashTabsStrip();
-        await evaluateWebOAuthStash();
+        await evaluateStash();
         return;
       } catch (e) {
-        console.warn('Web OAuth stash load failed:', e);
+        farmError(e);return;
       }
     }
 
@@ -936,6 +916,7 @@
       ]);
 
       if (auth && auth.ok) {
+        state.stashWebFallback=false;state.bridgeAccount=auth.isAuthenticated?auth.accountName:null;
         const pill = document.getElementById('stashModePill');
         const acct = document.getElementById('stashAccountLabel');
         const logoutBtn = document.getElementById('btnStashLogout');
@@ -954,6 +935,7 @@
       }
 
       if (tabsResp && tabsResp.ok && Array.isArray(tabsResp.tabs)) {
+        if(state.tabIdentity!==auth.accountName)state.selectedStashTabs.clear();state.tabIdentity=auth.accountName;
         state.stashTabs = tabsResp.tabs;
         if (state.selectedStashTabs.size === 0) {
           tabsResp.tabs.forEach((t) => state.selectedStashTabs.add(t.id));
@@ -962,6 +944,7 @@
       }
       await evaluateStash();
     } catch (_) {
+      if(!BRIDGE_BASE || state.bridgeAccount){farmError(Error("로컬 창고 연결 실패 · 새로고침하세요."));return;}
       // Static web-only standalone fallback (works even on GitHub Pages / Cloudflare Pages without ExilePulse.exe!)
       try {
         state.stashWebFallback = true;
@@ -970,7 +953,7 @@
           fetchJson(DATA_PREFIX + 'demo_stash.json')
         ]);
         state.stashPricesCatalog = prices;
-        state.demoStashData = demo;
+        if(state.tabIdentity!=="web-demo")state.selectedStashTabs.clear();state.tabIdentity="web-demo";state.demoStashData=state.demoStashData||demo;
         state.stashTabs = (demo.tabs || []).map((t) => ({ id: t.id, name: t.name, color: t.color, itemCount: (t.items || []).length }));
         if (state.selectedStashTabs.size === 0) {
           state.stashTabs.forEach((t) => state.selectedStashTabs.add(t.id));
@@ -978,26 +961,16 @@
         document.getElementById('stashModePill').textContent = '웹 단독 데모 모드';
         document.getElementById('stashAccountLabel').textContent = demo.accountName || 'ExileDemo#2026';
         renderStashTabsStrip();
-        state.stashEval = evaluateStashClientFallback();
-        if (state.webStashSnapshots.length === 0) {
-          const baseEx = state.stashEval.totalEx;
-          const divRate = (state.currencies && state.currencies.divineToExalted) || 145;
-          const now = Date.now();
-          state.webStashSnapshots = [
-            { timeLabel: '-30m', timestampMs: now - 1800000, totalEx: Math.round(baseEx * 0.9), totalDiv: Number(((baseEx * 0.9) / divRate).toFixed(2)) },
-            { timeLabel: '현재', timestampMs: now, totalEx: baseEx, totalDiv: Number((baseEx / divRate).toFixed(2)) }
-          ];
-          state.stashEval = evaluateStashClientFallback();
-        }
-        renderStashEvaluation();
+        await evaluateStash();
       } catch (e) {
         console.warn('Stash fallback unavailable:', e);
       }
     }
   }
 
-  function evaluateStashClientFallback() {
-    const divRate = (state.currencies && state.currencies.divineToExalted) || 145;
+  function evaluateStashClientFallback(liveTabs) {
+    const divRate=state.currencies?.divineToExalted;
+    if(!(divRate>0))throw Error('환율 데이터가 없어 자산 평가를 중단합니다.');
     const minEx = Number(document.getElementById('stashMinExSelect').value) || 0;
     const lookup = {};
     ((state.stashPricesCatalog && state.stashPricesCatalog.items) || []).forEach((e) => {
@@ -1009,11 +982,8 @@
     let sourceMode = 'demo';
     if (state.stashCustomJson) {
       sourceMode = 'imported_json';
-      try {
-        const parsed = JSON.parse(state.stashCustomJson);
-        const items = Array.isArray(parsed) ? parsed : (parsed.stash && parsed.stash.items ? parsed.stash.items : (parsed.items || []));
-        sourceTabs = [{ id: 'imported', name: '직접 불러온 창고 JSON', color: '#67d3f5', items }];
-      } catch (_) {}
+      sourceTabs=[{id:'imported',name:'직접 입력',items:parseStashInput(state.stashCustomJson)}];
+    } else if(liveTabs){sourceTabs=liveTabs;
     } else if (state.demoStashData) {
       sourceTabs = (state.demoStashData.tabs || []).filter((t) => state.selectedStashTabs.has(t.id));
     }
@@ -1030,10 +1000,11 @@
           lookup[(raw.nameKo || '').toLowerCase()] || null;
         const unitEx = entry ? entry.exaltedValue : 0;
         const rowEx = unitEx * qty;
-        if (rowEx < minEx) return;
+        
         const cat = entry ? entry.category : (raw.category || 'currency');
         categories[cat] = (categories[cat] || 0) + rowEx;
         totalEx += rowEx;
+        if(rowEx<minEx)return;
         items.push({
           nameKo: entry ? entry.nameKo : (raw.nameKo || raw.name || raw.typeLine),
           nameEn: entry ? entry.nameEn : (raw.name || raw.typeLine),
@@ -1049,26 +1020,16 @@
     });
     items.sort((a, b) => b.totalEx - a.totalEx);
 
-    let deltaEx = 0;
-    let divPerHour = 0;
-    if (state.webStashSnapshots.length >= 2) {
-      const f = state.webStashSnapshots[0];
-      const l = state.webStashSnapshots[state.webStashSnapshots.length - 1];
-      deltaEx = Math.round((l.totalEx - f.totalEx) * 10) / 10;
-      const hrs = Math.max(0.15, (l.timestampMs - f.timestampMs) / 3600000);
-      divPerHour = Number(((deltaEx / divRate) / hrs).toFixed(2));
-    }
     return {
       ok: true,
       sourceMode,
       divineRate: divRate,
       totalEx: Math.round(totalEx * 10) / 10,
       totalDiv: Number((totalEx / divRate).toFixed(2)),
-      deltaEx,
-      divPerHour,
+      loadedTabs:sourceTabs.length,
       categories,
       items,
-      snapshots: state.webStashSnapshots
+      snapshots: []
     };
   }
 
@@ -1092,56 +1053,105 @@
     });
   }
 
-  async function evaluateWebOAuthStash() {
-    const lg = (state.manifest && state.manifest.league) || 'Standard';
-    const loadedTabs = [];
-    for (const tab of state.stashTabs) {
-      if (!state.selectedStashTabs.has(tab.id)) continue;
-      try {
-        const r = await fetch(`${getPoeProxyBase()}/api/poe/stash/items?league=${encodeURIComponent(lg)}&stashId=${encodeURIComponent(tab.id)}`, {
-          headers: { Authorization: 'Bearer ' + state.webOAuthToken }
-        });
-        const j = await r.json();
-        loadedTabs.push({ id: tab.id, name: tab.name, color: tab.color, items: (j.stash && j.stash.items) || [] });
-      } catch (_) {}
-      if (loadedTabs.length >= 10) break;
-    }
-    state.demoStashData = { accountName: state.webOAuthAccount, tabs: loadedTabs };
-    state.stashEval = evaluateStashClientFallback();
-    state.stashEval.sourceMode = 'oauth';
-    renderStashEvaluation();
+  let stashRequest=0, farmBusy=false;
+  const demoEpoch=Date.now();
+  const elFarm=id=>document.getElementById(id);
+  function farmScope(ev) {
+    return JSON.stringify([state.manifest?.league,ev.sourceMode,
+      ev.sourceMode==='oauth' ? (state.webOAuthAccount || state.bridgeAccount || 'unknown') : ev.sourceMode==='demo'?demoEpoch:'',
+      ev.sourceMode==='imported_json'?[]:[...state.selectedStashTabs].sort()]);
   }
-
-  async function evaluateStash() {
-    if (state.webOAuthToken && !state.stashCustomJson) {
-      await evaluateWebOAuthStash();
-      return;
-    }
-    if (state.stashWebFallback) {
-      state.stashEval = evaluateStashClientFallback();
-      renderStashEvaluation();
-      return;
-    }
-    try {
-      const res = await fetch(BRIDGE_BASE + '/api/stash/evaluate', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          league: (state.manifest && state.manifest.league) || 'Standard',
-          tabIds: Array.from(state.selectedStashTabs),
-          minExValue: Number(document.getElementById('stashMinExSelect').value) || 0,
-          customJson: state.stashCustomJson || ''
-        })
-      });
-      const data = await res.json();
-      if (data && data.ok) {
-        state.stashEval = data;
-        renderStashEvaluation();
+  function journal(ev,op){
+    return farmSession(ev.sourceMode==='demo'?sessionStorage:localStorage,farmScope(ev),op,ev);
+  }
+  function farmMessage(msg){elFarm('farmMessage').textContent=msg}
+  function farmError(error){
+    state.stashEval=null;
+    farmMessage('계산 중단 · '+error.message);
+    for(const id of ['stashTotalDiv','stashTotalEx','stashDivPerHour','stashDeltaEx','stashItemCountText','farmClock']) elFarm(id).textContent='—';
+    elFarm('stashTrendChart').replaceChildren();
+    elFarm('farmButtons').hidden=true;
+    elFarm('btnStashFarmSim').hidden=true;
+    elFarm('stashLastDropText').textContent='새 기록이 저장되지 않았습니다.';
+    elFarm('btnStashBulkCopy').disabled=true;
+    for(const id of ['stashItemsBody','stashCategoryBar','stashCategoryLegend','stashTableCount'])elFarm(id).replaceChildren();
+  }
+  function updateFarmPanel(ev) {
+    const s=journal(ev,'read');
+    const live=s.status==='running', paused=s.status==='paused';
+    elFarm('farmButtons').hidden=false;
+    elFarm('btnStashBulkCopy').disabled=false;
+    elFarm('btnStashFarmSim').hidden=ev.sourceMode!=='demo';
+    elFarm('btnStashSnapshot').disabled=!live;
+    elFarm('farmStart').disabled=live||paused;
+    elFarm('farmPause').disabled=!live&&!paused;
+    elFarm('farmPause').textContent=paused?'재개':'일시정지';
+    elFarm('farmEnd').disabled=!live&&!paused;
+    elFarm('farmClock').textContent=({idle:'측정 전',running:'측정 중',paused:'일시정지',done:'종료'})[s.status]+'  '+clockText(s.elapsed);
+    elFarm('stashDivPerHour').textContent=s.rate==null?'측정 대기':(s.rate>=0?'+':'')+s.rate.toFixed(2)+' Div/h';
+    elFarm('stashDeltaEx').textContent=s.delta==null?'—':(s.delta>=0?'+':'')+s.delta.toFixed(1)+' Ex';
+    elFarm('stashLastDropText').textContent='기록 '+s.points.length+'개 · 마지막 기록 기준 · 1분 이상 측정 후 표시';
+    const time=state.currencies?.updatedAt;
+    const stamp=time?new Date(time).toLocaleString('ko-KR'):'확인 불가';
+    farmMessage((ev.sourceMode==='demo'?'연습용 데모 · ':ev.sourceMode==='oauth'?'실계정 · ':'직접 입력 · ')+(ev.loadedTabs??1)+'개 탭 · 시세 '+stamp+
+      ((!time||Date.now()-Date.parse(time)>86400000)?' · 시세 갱신 필요':'')+(state.currencies?.retainedStashCount?' · 이전 가격 유지 '+state.currencies.retainedStashCount+'종':''));
+    renderStashTrendChart(s.points);
+  }
+  function clockText(ms){
+    const t=Math.floor(ms/1000);
+    return [Math.floor(t/3600),Math.floor(t/60)%60,t%60].map(x=>String(x).padStart(2,'0')).join(':');
+  }
+  async function farmAction(op){
+    if(farmBusy||!state.stashEval)return;
+    farmBusy=true;
+    try{
+      const old=state.stashEval, before=farmScope(old);
+      const s=journal(old,'read');
+      if(op==='pause' && s.status==='paused')op='resume';
+      if(op==='start' && s.status==='done' && !confirm('이 조건의 이전 측정 기록을 새 기록으로 교체할까요?'))return;
+      if(old.sourceMode==='oauth' && op!=='resume' && !(op==='end'&&s.status==='paused')){
+        if(!await evaluateStash() || !state.stashEval || before!==farmScope(state.stashEval))return;
       }
-    } catch (_) {}
+      journal(state.stashEval,op);
+      updateFarmPanel(state.stashEval);
+    }catch(e){farmMessage('기록 저장 실패 · '+e.message)}
+    finally{farmBusy=false}
   }
-
-  function renderStashEvaluation() {
+  async function evaluateStash(){
+    const request=++stashRequest;state.stashEval=null;elFarm("farmButtons").hidden=true;elFarm("btnStashFarmSim").hidden=true;
+    try{
+      let ev;
+      farmMessage('창고를 계산하는 중…');
+      if(state.stashCustomJson){
+        parseStashInput(state.stashCustomJson);
+        if(!state.stashPricesCatalog)state.stashPricesCatalog=await fetchJson(DATA_PREFIX+'stash_prices.json');
+        ev=evaluateStashClientFallback();
+      }else if(!state.selectedStashTabs.size)throw Error('창고를 하나 이상 선택하세요.');
+      else if(state.webOAuthToken){
+        const lg=state.manifest?.league||'Standard';
+        const tabs=await loadSelectedTabs(state.stashTabs,new Set(state.selectedStashTabs),tab=>{
+          if(request!==stashRequest)throw Error('조회 취소');
+          return fetch(getPoeProxyBase()+'/api/poe/stash/items?league='+encodeURIComponent(lg)+'&stashId='+encodeURIComponent(tab.id),{headers:{Authorization:'Bearer '+state.webOAuthToken}});
+        },(i,n)=>{if(request===stashRequest)farmMessage('창고 조회 중 '+i+' / '+n)});
+        if(request!==stashRequest)return false;
+        ev=evaluateStashClientFallback(tabs);
+        ev.sourceMode='oauth';
+      }else if(state.stashWebFallback)ev=evaluateStashClientFallback();
+      else{
+        const res=await fetch(BRIDGE_BASE+'/api/stash/evaluate',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({
+          league:state.manifest?.league||'Standard',tabIds:[...state.selectedStashTabs],minExValue:Number(elFarm('stashMinExSelect').value)||0
+        })});
+        ev=await res.json();
+        if(!res.ok||!ev.ok||ev.loadedTabs!==state.selectedStashTabs.size|| (state.bridgeAccount && ev.sourceMode!=='oauth')) throw Error(ev.error||'선택한 창고를 전부 조회하지 못했습니다.');
+      }
+      if(request!==stashRequest)return false;
+      state.stashEval=ev;
+      renderStashEvaluation();
+      return true;
+    }catch(e){if(request===stashRequest)farmError(e);return false}
+  }
+  
+function renderStashEvaluation() {
     const ev = state.stashEval;
     if (!ev) return;
 
@@ -1149,12 +1159,7 @@
     document.getElementById('stashTotalEx').textContent = `≈ ${Math.round(ev.totalEx || 0).toLocaleString()} Ex`;
     document.getElementById('stashItemCountText').textContent = `계산된 아이템 ${(ev.items || []).length}종 (${ev.sourceMode === 'imported_json' ? '직접 불러온 JSON' : (ev.sourceMode === 'oauth' ? 'PoE 실계정' : '데모 창고')})`;
 
-    const dph = Number(ev.divPerHour || 0);
-    const dEx = Number(ev.deltaEx || 0);
-    document.getElementById('stashDivPerHour').textContent = `${dph >= 0 ? '+' : ''}${dph.toFixed(2)} Div/h`;
-    document.getElementById('stashDeltaEx').textContent = `${dEx >= 0 ? '+' : ''}${Math.round(dEx).toLocaleString()} Ex`;
-
-    renderStashTrendChart(ev.snapshots || []);
+    updateFarmPanel(ev);
     renderStashCategories(ev.categories || {}, ev.totalEx || 0, ev.divineRate || 145);
     renderStashItemsTable();
   }
@@ -1249,13 +1254,15 @@
     document.getElementById('stashTableCount').textContent = filtered.length;
     const body = document.getElementById('stashItemsBody');
     body.innerHTML = filtered.map((it) => {
+      const entry=state.stashPricesCatalog?.items?.find(p=>p.nameEn===it.nameEn || p.nameKo===it.nameKo);
+      const tag=!entry?"미등록":entry.updatedAt!==state.currencies.updatedAt?"이전 가격":"";
       const share = ((it.totalEx / totalEx) * 100).toFixed(1);
       return `
         <tr>
           <td><strong>${escapeHtml(it.nameKo)}</strong> <span class="muted small">${escapeHtml(it.nameEn)}</span></td>
           <td><span class="meta-pill" style="border-left:3px solid ${escapeHtml(it.tabColor || '#d4a853')}">${escapeHtml(it.tabName)}</span></td>
           <td>x${it.stackSize}</td>
-          <td class="muted">${it.unitEx} Ex</td>
+          <td class="muted">${it.unitEx} Ex <small style="color:#efcd8c">${tag}</small></td>
           <td class="price-cell">${it.totalDiv} Div <span class="muted small">(${it.totalEx.toLocaleString()} Ex)</span></td>
           <td class="muted">${share}%</td>
         </tr>
@@ -2244,3 +2251,4 @@
 
   init();
 })();
+

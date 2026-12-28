@@ -12,7 +12,7 @@
     <div class="brand">
       <div class="brand-mark">EP</div>
       <div>
-        <h1>ExilePulse <span class="badge-poe2">PoE2 All-in-One</span></h1>
+        <h1>ExilePulse <span class="badge-poe2">PoE2</span></h1>
         <p class="subtitle">시세·티어/빈슬롯 · 경로석 위험체크 · 거래 귓속말 · 액트·치트시트</p>
       </div>
     </div>
@@ -205,8 +205,8 @@
       <div id="tab-stash" class="tab-panel">
         <div class="panel-header">
           <div>
-            <h2>PoE2 창고 자산 가치 계산기 &amp; 시간당 파밍 수익 (Div/시간)</h2>
-            <p class="muted">GGG 공식 OAuth 2.1(PKCE · 읽기 전용 <code>account:stashes</code>)로 내 창고 탭을 연동해 총 자산과 파밍 수익을 자동 계산합니다.</p>
+            <h2>창고 자산과 파밍 기록</h2>
+            <p class="muted">시작 후 같은 창고를 다시 기록하세요. 시세 변동과 입출고도 포함되며, 미등록 아이템은 합계에서 제외됩니다.</p>
           </div>
           <div class="sample-bar">
             <button id="btnStashOAuthLogin" class="btn btn-gold">PoE 계정 로그인 연동</button>
@@ -252,19 +252,26 @@
           </div>
 
           <div class="info-card">
-            <div class="summary-label">시간당 파밍 수익 (스냅샷 기준)</div>
+            <div class="summary-label">시간당 자산 변화 · 시세 변동 포함</div>
             <div class="price-hero">
-              <span id="stashDivPerHour" style="color:var(--green)">+0.00 Div/h</span>
+              <span id="stashDivPerHour" style="color:var(--green)">측정 대기</span>
               <span id="stashDeltaEx" class="price-sub">+0 Ex</span>
             </div>
             <div id="stashLastDropText" class="muted small">파밍 전·후 스냅샷을 찍거나 맵 시뮬레이션을 눌러보세요</div>
           </div>
 
           <div class="info-card stash-quick-actions">
-            <div class="summary-label">파밍 수익 추적 &amp; 판매 내보내기</div>
+            <div class="summary-label">파밍 측정 <strong id="farmClock">측정 전</strong></div>
+            <div id="farmButtons" hidden><div class="stash-action-btns">
+              <button class="btn btn-gold" id="farmStart">시작</button>
+              <button class="btn btn-secondary" id="btnStashSnapshot">기록</button>
+              <button class="btn btn-secondary" id="farmPause">일시정지</button>
+              <button class="btn btn-ghost" id="farmEnd">종료</button>
+            </div></div>
+            <div id="farmMessage" role="status"></div>
             <div class="stash-action-btns">
               <button id="btnStashFarmSim" class="btn btn-gold">🗺 T15 맵 1판 파밍 (+드랍)</button>
-              <button id="btnStashSnapshot" class="btn btn-secondary">📸 스냅샷 찍기</button>
+              
               <button id="btnStashBulkCopy" class="btn btn-secondary">📋 일괄 판매 목록 복사</button>
             </div>
           </div>
@@ -567,7 +574,9 @@
 
   <script src="parser.js"></script>
   <script src="pricing.js"></script>
+  <script src="farm-session.js"></script>
   <script src="app.js"></script>
   <script src="floating-hud.js"></script>
 </body>
 </html>
+

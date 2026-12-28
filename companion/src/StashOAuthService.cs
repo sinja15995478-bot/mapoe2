@@ -54,6 +54,7 @@ namespace ExilePulse
 
     public class StashSnapshot
     {
+        public string scope {get;set;}
         public string timeLabel { get; set; }
         public long timestampMs { get; set; }
         public double totalEx { get; set; }
@@ -79,7 +80,7 @@ namespace ExilePulse
         private DemoStashFile _demoStash;
         private readonly List<StashSnapshot> _snapshots = new List<StashSnapshot>();
         private int _farmRunCounter;
-        private string HistoryPath { get { return Path.Combine(_repo.DataDir, "stash_history.json"); } }
+        private string HistoryPath { get { return Path.Combine(_repo.DataDir, "stash_snapshots.json"); } }
 
         public StashOAuthService(DataRepository repo, int port)
         {
@@ -135,46 +136,13 @@ namespace ExilePulse
                     catch { }
                 }
 
-                if (_snapshots.Count == 0)
-                {
-                    // Seed initial baseline snapshot so chart is immediately informative
-                    Dictionary<string, object> baseEval = EvaluateInternal(null, null, 0, null);
-                    double baseEx = Convert.ToDouble(baseEval["totalEx"]);
-                    double divRate = GetDivRate();
-                    long nowMs = ToUnixMs(DateTime.UtcNow);
-                    _snapshots.Add(new StashSnapshot
-                    {
-                        timeLabel = DateTime.Now.AddMinutes(-40).ToString("HH:mm"),
-                        timestampMs = nowMs - 40L * 60L * 1000L,
-                        totalEx = Math.Round(baseEx * 0.89, 1),
-                        totalDiv = Math.Round((baseEx * 0.89) / divRate, 2),
-                        note = "파밍 시작 기준"
-                    });
-                    _snapshots.Add(new StashSnapshot
-                    {
-                        timeLabel = DateTime.Now.AddMinutes(-20).ToString("HH:mm"),
-                        timestampMs = nowMs - 20L * 60L * 1000L,
-                        totalEx = Math.Round(baseEx * 0.94, 1),
-                        totalDiv = Math.Round((baseEx * 0.94) / divRate, 2),
-                        note = "중간 스냅샷"
-                    });
-                    _snapshots.Add(new StashSnapshot
-                    {
-                        timeLabel = DateTime.Now.ToString("HH:mm"),
-                        timestampMs = nowMs,
-                        totalEx = Math.Round(baseEx, 1),
-                        totalDiv = Math.Round(baseEx / divRate, 2),
-                        note = "현재 창고 기준"
-                    });
-                }
             }
         }
 
         private double GetDivRate()
         {
-            return (_repo != null && _repo.Currencies != null && _repo.Currencies.divineToExalted > 0)
-                ? _repo.Currencies.divineToExalted
-                : 145.0;
+            if (_repo == null || _repo.Currencies == null || !(_repo.Currencies.divineToExalted > 0)) throw new InvalidDataException("환율 데이터 없음");
+            return _repo.Currencies.divineToExalted;
         }
 
         public bool IsAuthenticated
@@ -385,7 +353,7 @@ namespace ExilePulse
                     }
                     return list;
                 }
-                catch { }
+                catch (Exception ex) { throw new InvalidDataException("창고 목록 조회 실패",ex); }
             }
 
             lock (_sync)
@@ -506,12 +474,12 @@ namespace ExilePulse
                 itemsArr = parsed as object[];
             }
 
-            if (itemsArr == null) return list;
+            if (itemsArr == null) throw new InvalidDataException("items 배열이 필요합니다.");
 
             foreach (object obj in itemsArr)
             {
                 Dictionary<string, object> it = obj as Dictionary<string, object>;
-                if (it == null) continue;
+                if (it == null) throw new InvalidDataException("아이템 형식 오류");
                 StashItemRaw r = new StashItemRaw();
                 r.name = it.ContainsKey("name") ? Convert.ToString(it["name"]) : "";
                 r.typeLine = it.ContainsKey("typeLine") ? Convert.ToString(it["typeLine"]) : (it.ContainsKey("baseType") ? Convert.ToString(it["baseType"]) : "");
@@ -519,6 +487,7 @@ namespace ExilePulse
                 r.stackSize = it.ContainsKey("stackSize") ? Math.Max(1, Convert.ToInt32(it["stackSize"])) : 1;
                 r.rarity = it.ContainsKey("rarity") ? Convert.ToString(it["rarity"]) : "Normal";
                 r.category = it.ContainsKey("category") ? Convert.ToString(it["category"]) : "";
+                if (String.IsNullOrWhiteSpace(r.name + r.nameKo + r.typeLine)) throw new InvalidDataException("아이템 이름 누락");
                 list.Add(r);
             }
             return list;
@@ -561,9 +530,10 @@ namespace ExilePulse
                     if (want != null && !want.Contains(t.id)) continue;
                     t.items = FetchLiveTabItems(league, t.id);
                     sourceTabs.Add(t);
-                    if (sourceTabs.Count >= 18) break; // Polite cap + spacing for GGG rate limits
-                    System.Threading.Thread.Sleep(200);
+                    
+                    System.Threading.Thread.Sleep(250);
                 }
+                if (want != null && want.Count != sourceTabs.Count) throw new InvalidDataException("일부 창고를 찾지 못했습니다. 새로고침하세요.");
             }
             else
             {
@@ -602,7 +572,7 @@ namespace ExilePulse
                         double unitEx = entry != null ? entry.exaltedValue : 0.0;
                         double rowEx = unitEx * qty;
 
-                        if (rowEx < minExValue) continue;
+                        
 
                         string cat = entry != null ? entry.category : (string.IsNullOrEmpty(raw.category) ? "currency" : raw.category);
                         if (!catTotals.ContainsKey(cat)) catTotals[cat] = 0;
@@ -610,6 +580,7 @@ namespace ExilePulse
                         tabEx += rowEx;
                         totalEx += rowEx;
                         itemCount += qty;
+                        if (rowEx < minExValue) continue;
 
                         string displayKo = entry != null ? entry.nameKo : (!string.IsNullOrEmpty(raw.nameKo) ? raw.nameKo : (!string.IsNullOrEmpty(raw.name) ? raw.name : raw.typeLine));
                         string displayEn = entry != null ? entry.nameEn : (!string.IsNullOrEmpty(raw.name) ? raw.name : raw.typeLine);
@@ -644,15 +615,19 @@ namespace ExilePulse
             });
 
             // Compute Profit/Hour from snapshots
+            var keys = sourceTabs.ConvertAll(t => t.id);
+            keys.Sort(StringComparer.Ordinal);
+            string scope = new JavaScriptSerializer().Serialize(new object[]{sourceMode,league,sourceMode == "oauth" ? _accountName : "",keys});
+            var history = _snapshots.FindAll(x => x.scope == scope);
             double deltaEx = 0;
-            double divPerHour = 0;
-            if (_snapshots.Count >= 2)
+            double? divPerHour = null;
+            if (history.Count >= 2)
             {
-                StashSnapshot first = _snapshots[0];
-                StashSnapshot last = _snapshots[_snapshots.Count - 1];
+                StashSnapshot first = history[0];
+                StashSnapshot last = history[history.Count - 1];
                 deltaEx = Math.Round(last.totalEx - first.totalEx, 1);
-                double hours = Math.Max(0.15, (last.timestampMs - first.timestampMs) / 3600000.0);
-                divPerHour = Math.Round((deltaEx / divRate) / hours, 2);
+                double hours = (last.timestampMs - first.timestampMs) / 3600000.0;
+                if (hours >= 1.0/60) divPerHour = Math.Round((deltaEx / divRate) / hours, 2);
             }
 
             Dictionary<string, object> res = new Dictionary<string, object>();
@@ -666,7 +641,7 @@ namespace ExilePulse
             res["categories"] = catTotals;
             res["tabBreakdown"] = tabBreakdown;
             res["items"] = valuedItems;
-            res["snapshots"] = new List<StashSnapshot>(_snapshots);
+            res["snapshots"] = history; res["scope"] = scope; res["loadedTabs"] = sourceTabs.Count;
             return res;
         }
 
@@ -679,15 +654,16 @@ namespace ExilePulse
             return null;
         }
 
-        public Dictionary<string, object> TakeSnapshot(string league, List<string> tabIds, double minExValue, string note)
+        public Dictionary<string, object> TakeSnapshot(string league, List<string> tabIds, double minExValue, string note, string customJson)
         {
             lock (_sync)
             {
-                Dictionary<string, object> eval = EvaluateInternal(league, tabIds, minExValue, null);
+                Dictionary<string, object> eval = EvaluateInternal(league, tabIds, minExValue, customJson);
                 double ex = Convert.ToDouble(eval["totalEx"]);
                 double div = Convert.ToDouble(eval["totalDiv"]);
                 _snapshots.Add(new StashSnapshot
                 {
+                    scope = (string)eval["scope"],
                     timeLabel = DateTime.Now.ToString("HH:mm:ss"),
                     timestampMs = ToUnixMs(DateTime.UtcNow),
                     totalEx = ex,
@@ -696,24 +672,23 @@ namespace ExilePulse
                 });
                 if (_snapshots.Count > 24) _snapshots.RemoveAt(0);
                 SaveSnapshotsLocked();
-                return EvaluateInternal(league, tabIds, minExValue, null);
+                return EvaluateInternal(league, tabIds, minExValue, customJson);
             }
         }
 
         private void SaveSnapshotsLocked()
         {
-            try
-            {
-                JavaScriptSerializer js = new JavaScriptSerializer();
-                File.WriteAllText(HistoryPath, js.Serialize(_snapshots), Encoding.UTF8);
-            }
-            catch { }
+            string tmp = HistoryPath + ".tmp";
+            File.WriteAllText(tmp, new JavaScriptSerializer().Serialize(_snapshots.FindAll(x => x.scope != null && !x.scope.StartsWith("[\"demo\""))), Encoding.UTF8);
+            if (File.Exists(HistoryPath)) File.Replace(tmp, HistoryPath, HistoryPath + ".bak");
+            else File.Move(tmp, HistoryPath);
         }
 
         public Dictionary<string, object> SimulateDemoFarmRun(string league, List<string> tabIds, double minExValue)
         {
             lock (_sync)
             {
+                if (IsAuthenticated) throw new InvalidOperationException("데모에서만 사용 가능합니다.");
                 _farmRunCounter++;
                 List<string> lootLog = new List<string>();
 
@@ -733,18 +708,6 @@ namespace ExilePulse
                     AddDemoDrop("tab_currency", "Perfect Jeweller's Orb", "완벽한 쥬얼러 오브", "currency", 1, lootLog);
                     AddDemoDrop("tab_endgame", "Breachstone", "균열석", "endgame", 1, lootLog);
                 }
-
-                Dictionary<string, object> eval = EvaluateInternal(league, tabIds, minExValue, null);
-                _snapshots.Add(new StashSnapshot
-                {
-                    timeLabel = DateTime.Now.ToString("HH:mm:ss"),
-                    timestampMs = ToUnixMs(DateTime.UtcNow),
-                    totalEx = Convert.ToDouble(eval["totalEx"]),
-                    totalDiv = Convert.ToDouble(eval["totalDiv"]),
-                    note = "T15 맵 #" + _farmRunCounter + " 완료"
-                });
-                if (_snapshots.Count > 24) _snapshots.RemoveAt(0);
-                SaveSnapshotsLocked();
 
                 Dictionary<string, object> updated = EvaluateInternal(league, tabIds, minExValue, null);
                 updated["recentDrops"] = lootLog;

@@ -30,9 +30,9 @@ Copy-Item -Path $exePath -Destination (Join-Path $stageDir "ExilePulse.exe")
 # Copy clean data/ (exclude local user prefs/notes/history)
 $stageData = Join-Path $stageDir "data"
 New-Item -ItemType Directory -Path $stageData -Force | Out-Null
-$excludeData = @("user_prefs.json", "user_notes.json", "stash_history.json")
+$excludeData = @("user_prefs.json", "user_notes.json", "stash_history.json", "stash_snapshots.json", "gpt_snapshots.json")
 Get-ChildItem -Path (Join-Path $repoRoot "data") -File | ForEach-Object {
-    if ($excludeData -notcontains $_.Name) {
+    if (($excludeData -notcontains $_.Name) -and ($_.Extension -notin ".bak", ".tmp")) {
         Copy-Item -Path $_.FullName -Destination (Join-Path $stageData $_.Name)
     }
 }
@@ -47,7 +47,7 @@ $batContent = "@echo off`r`nstart `"`" `"%~dp0ExilePulse.exe`"`r`n"
 
 $readmeKo = @"
 ============================================================
-  ExilePulse v1.3.4 — Path of Exile 2 초경량 인게임 오버레이
+  ExilePulse v2.0.0 — Path of Exile 2 초경량 인게임 오버레이
 ============================================================
 
 [실행 방법]

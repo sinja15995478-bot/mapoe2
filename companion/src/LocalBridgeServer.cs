@@ -242,7 +242,7 @@ namespace ExilePulse
 
                     Dictionary<string, object> result;
                     if (_stashService == null) result = new Dictionary<string, object> { { "ok", false } };
-                    else if (path == "/api/stash/snapshot") result = _stashService.TakeSnapshot(lg, tabIds, minEx, note);
+                    else if (path == "/api/stash/snapshot") result = _stashService.TakeSnapshot(lg, tabIds, minEx, note, customJson);
                     else if (path == "/api/stash/demo/farm-run") result = _stashService.SimulateDemoFarmRun(lg, tabIds, minEx);
                     else result = _stashService.EvaluateStash(lg, tabIds, minEx, customJson);
 

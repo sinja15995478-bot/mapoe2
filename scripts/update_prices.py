@@ -1,12 +1,14 @@
 #!/usr/bin/env python3
 """
 ExilePulse Automated PoE2 Market Price Updater
-- Detects active Softcore PoE2 Challenge League via poe.ninja index-state
+- Uses configured league and falls back to index-state only if unset
 - Pulls live exchange prices (Currency, Fragments, Runes, SoulCores, Omens, DistilledEmotions)
 - Updates data/currencies.json, data/stash_prices.json, and data/manifest.json cleanly
 - Uses only Python 3 standard library (zero pip dependencies)
 """
 import datetime
+import math
+from pathlib import Path
 import json
 import os
 import urllib.parse
@@ -57,7 +59,7 @@ def detect_active_league():
                     return name
     except Exception as exc:
         print(f"[WARN] Could not detect active league: {exc}")
-    return "Standard"
+    raise RuntimeError("League unavailable; previous snapshot retained.")
 
 
 def fetch_all_exchange_prices(league):
@@ -73,6 +75,8 @@ def fetch_all_exchange_prices(league):
         try:
             payload = fetch_json(url)
         except Exception as exc:
+            if ex_type == "Currency":
+                raise RuntimeError("Currency unavailable; no files changed") from exc
             print(f"[WARN] Skipping {ex_type}: {exc}")
             continue
 
@@ -81,7 +85,9 @@ def fetch_all_exchange_prices(league):
         if ex_type == "Currency" and rates.get("exalted"):
             div_to_ex = float(rates["exalted"])
 
-        effective_div_to_ex = div_to_ex or float(rates.get("exalted") or 145.0)
+        if not div_to_ex or not math.isfinite(div_to_ex) or div_to_ex <= 0:
+            raise RuntimeError("Currency quote unavailable; previous snapshot retained.")
+        effective_div_to_ex = div_to_ex
         id_to_item = {}
         for item in payload.get("items") or []:
             if item.get("id"):
@@ -96,7 +102,7 @@ def fetch_all_exchange_prices(league):
             if primary_val is None:
                 continue
             ex_val = round(float(primary_val) * effective_div_to_ex, 2)
-            if ex_val <= 0:
+            if not math.isfinite(ex_val) or ex_val <= 0:
                 continue
             spark = line.get("sparkline") or {}
             change = round(float(spark.get("totalChange") or 0.0), 1)
@@ -135,7 +141,9 @@ def main():
     now_iso = datetime.datetime.now(kst).strftime("%Y-%m-%dT%H:%M:%S+09:00")
     date_tag = datetime.datetime.now(kst).strftime("%Y%m%d")
 
-    league = detect_active_league()
+    manifest_path = Path(DATA_DIR) / "manifest.json"
+    local_manifest = json.loads(manifest_path.read_text(encoding="utf-8-sig"))
+    league = local_manifest.get("league") or detect_active_league()
     print(f"[INFO] Active PoE2 League: {league}")
 
     div_to_ex, price_map = fetch_all_exchange_prices(league)
@@ -159,14 +167,11 @@ def main():
         live = price_map.get(name_en)
         if live:
             val = live["exaltedValue"]
+            rate["updatedAt"] = now_iso
             rate["exaltedValue"] = val
             rate["change24h"] = live["change24h"]
             rate["sparkline"] = build_sparkline(val, live["sparkPct"], rate.get("sparkline"))
             updated_curr += 1
-
-    with open(curr_path, "w", encoding="utf-8") as f:
-        json.dump(curr_data, f, ensure_ascii=False, indent=2)
-        f.write("\n")
 
     # 2. Update data/stash_prices.json
     stash_path = os.path.join(DATA_DIR, "stash_prices.json")
@@ -178,12 +183,9 @@ def main():
         name_en = (item.get("nameEn") or "").strip().lower()
         live = price_map.get(name_en)
         if live:
+            item["updatedAt"] = now_iso
             item["exaltedValue"] = live["exaltedValue"]
             updated_stash += 1
-
-    with open(stash_path, "w", encoding="utf-8") as f:
-        json.dump(stash_data, f, ensure_ascii=False, indent=2)
-        f.write("\n")
 
     # 3. Update data/manifest.json
     man_path = os.path.join(DATA_DIR, "manifest.json")
@@ -195,10 +197,23 @@ def main():
     man_data["league"] = league
     man_data["updatedAt"] = now_iso
 
-    with open(man_path, "w", encoding="utf-8") as f:
-        json.dump(man_data, f, ensure_ascii=False, indent=2)
-        f.write("\n")
-
+    if updated_curr < 2 or updated_stash < 2:
+        raise RuntimeError("Insufficient market data; previous snapshot retained.")
+    curr_data["retainedCount"] = len(curr_data["rates"]) - updated_curr
+    stash_data["retainedCount"] = len(stash_data["items"]) - updated_stash
+    curr_data["retainedStashCount"] = stash_data["retainedCount"]
+    files = [(Path(p), d) for p,d in [(curr_path,curr_data),(stash_path,stash_data),(man_path,man_data)]]
+    for path, obj in files:
+        path.with_suffix(".tmp").write_text(json.dumps(obj, ensure_ascii=False, indent=2, allow_nan=False)+"\n", encoding="utf-8")
+        path.with_suffix(".bak").write_bytes(path.read_bytes())
+    try:
+        for path, _ in files:
+            os.replace(path.with_suffix(".tmp"), path)
+    except OSError:
+        for path, _ in files:
+            os.replace(path.with_suffix(".bak"), path)
+        raise
+    print(f"[INFO] Retained previous values for {stash_data['retainedCount']} stash items and {curr_data['retainedCount']} currencies")
     print(f"[DONE] Updated {updated_curr} currencies and {updated_stash} stash catalog items for '{league}'.")
 
 

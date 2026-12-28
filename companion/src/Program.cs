@@ -403,7 +403,7 @@ namespace ExilePulse
                     }
                 }
 
-                if (openBrowser)
+                if (openBrowser && serverStarted)
                 {
                     OpenWebDashboard();
                 }
@@ -1517,6 +1517,14 @@ namespace ExilePulse
                     string stashTabs = wc.DownloadString("http://127.0.0.1:" + testPort + "/api/stash/tabs");
                     wc.Headers[HttpRequestHeader.ContentType] = "application/json";
                     string stashEval = wc.UploadString("http://127.0.0.1:" + testPort + "/api/stash/evaluate", "POST", "{}");
+                    string sessionScript = wc.DownloadString("http://127.0.0.1:" + testPort + "/farm-session.js");
+                    if (!sessionScript.Contains("function farmSession") || !stashEval.Contains("\"snapshots\":[]") || !stashEval.Contains("\"divPerHour\":null"))
+                    {
+                        emit("FAIL: v2.0.0 farm session script or empty initial history check failed.");
+                        File.WriteAllText(logPath, log.ToString(), Encoding.UTF8);
+                        return 22;
+                    }
+                    emit("[PASS] v2.0.0 Farm Session Script & Scoped Snapshot Isolation OK");
                     wc.Headers[HttpRequestHeader.ContentType] = "application/json";
                     string farmResp = wc.UploadString("http://127.0.0.1:" + testPort + "/api/stash/demo/farm-run", "POST", "{}");
 

@@ -10,6 +10,10 @@ dist/
 data/user_prefs.json
 data/user_notes.json
 data/stash_history.json
+data/stash_snapshots.json
+data/gpt_snapshots.json
+data/*.bak
+data/*.tmp
 *.token
 *.secrets.json
 .env
