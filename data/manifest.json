@@ -1,7 +1,7 @@
 {
   "appName": "ExilePulse",
   "game": "Path of Exile 2",
-  "dataVersion": "2.0.0-20261229",
+  "dataVersion": "2.0.0-20261230",
   "league": "Conquerors of Wraeclast",
   "tradeRealm": "poe2",
   "oauthClientId": "",
@@ -16,7 +16,7 @@
     "https://sinja15995478-bot.github.io"
   ],
   "chatNotice": "자유 수다 공간입니다. 여기서 버스·대리·거래 구인 시 발생하는 사기 피해에 대해 일절 보장하지 않습니다.",
-  "updatedAt": "2026-12-29T21:44:08+09:00",
+  "updatedAt": "2026-12-30T03:40:04+09:00",
   "patchNotes": [
     "v2.0.0: 파밍 세션 타이머(시작/기록/일시정지/종료)·스코프별 창고 스냅샷 격리·시세 갱신 원자적 백업 및 미등록/이전 가격 표시 통합",
     "v1.3.4: 옵션·필터 변경 시 자동 재검색 제거 — [↻ 다시 검색] 클릭(또는 Enter) 시에만 조회해 거래소 요청 제한(429) 원천 방지",
