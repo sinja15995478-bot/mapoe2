@@ -5,92 +5,92 @@
       "nameKo": "신성한 오브",
       "nameEn": "Divine Orb",
       "category": "currency",
-      "exaltedValue": 379.2,
-      "updatedAt": "2026-12-30T09:37:31+09:00"
+      "exaltedValue": 372.7,
+      "updatedAt": "2026-12-30T15:50:57+09:00"
     },
     {
       "nameKo": "엑잘티드 오브",
       "nameEn": "Exalted Orb",
       "category": "currency",
       "exaltedValue": 1.0,
-      "updatedAt": "2026-12-30T09:37:31+09:00"
+      "updatedAt": "2026-12-30T15:50:57+09:00"
     },
     {
       "nameKo": "카오스 오브",
       "nameEn": "Chaos Orb",
       "category": "currency",
-      "exaltedValue": 25.7,
-      "updatedAt": "2026-12-30T09:37:31+09:00"
+      "exaltedValue": 26.84,
+      "updatedAt": "2026-12-30T15:50:57+09:00"
     },
     {
       "nameKo": "소멸의 오브",
       "nameEn": "Orb of Annulment",
       "category": "currency",
-      "exaltedValue": 198.62,
-      "updatedAt": "2026-12-30T09:37:31+09:00"
+      "exaltedValue": 200.74,
+      "updatedAt": "2026-12-30T15:50:57+09:00"
     },
     {
       "nameKo": "기회의 오브",
       "nameEn": "Orb of Chance",
       "category": "currency",
-      "exaltedValue": 11.43,
-      "updatedAt": "2026-12-30T09:37:31+09:00"
+      "exaltedValue": 12.44,
+      "updatedAt": "2026-12-30T15:50:57+09:00"
     },
     {
       "nameKo": "바알 오브",
       "nameEn": "Vaal Orb",
       "category": "currency",
-      "exaltedValue": 3.54,
-      "updatedAt": "2026-12-30T09:37:31+09:00"
+      "exaltedValue": 3.85,
+      "updatedAt": "2026-12-30T15:50:57+09:00"
     },
     {
       "nameKo": "연금술의 오브",
       "nameEn": "Orb of Alchemy",
       "category": "currency",
-      "exaltedValue": 1.14,
-      "updatedAt": "2026-12-30T09:37:31+09:00"
+      "exaltedValue": 1.02,
+      "updatedAt": "2026-12-30T15:50:57+09:00"
     },
     {
       "nameKo": "상급 쥬얼러 오브",
       "nameEn": "Greater Jeweller's Orb",
       "category": "currency",
-      "exaltedValue": 1.72,
-      "updatedAt": "2026-12-30T09:37:31+09:00"
+      "exaltedValue": 2.24,
+      "updatedAt": "2026-12-30T15:50:57+09:00"
     },
     {
       "nameKo": "완벽한 쥬얼러 오브",
       "nameEn": "Perfect Jeweller's Orb",
       "category": "currency",
-      "exaltedValue": 116.41,
-      "updatedAt": "2026-12-30T09:37:31+09:00"
+      "exaltedValue": 115.35,
+      "updatedAt": "2026-12-30T15:50:57+09:00"
     },
     {
       "nameKo": "칼란드라의 거울",
       "nameEn": "Mirror of Kalandra",
       "category": "currency",
-      "exaltedValue": 1304827.2,
-      "updatedAt": "2026-12-30T09:37:31+09:00"
+      "exaltedValue": 1332775.2,
+      "updatedAt": "2026-12-30T15:50:57+09:00"
     },
     {
       "nameKo": "유리직공의 방울",
       "nameEn": "Glassblower's Bauble",
       "category": "currency",
-      "exaltedValue": 3.19,
-      "updatedAt": "2026-12-30T09:37:31+09:00"
+      "exaltedValue": 2.91,
+      "updatedAt": "2026-12-30T15:50:57+09:00"
     },
     {
       "nameKo": "세공사의 프리즘",
       "nameEn": "Gemcutter's Prism",
       "category": "currency",
-      "exaltedValue": 4.49,
-      "updatedAt": "2026-12-30T09:37:31+09:00"
+      "exaltedValue": 4.4,
+      "updatedAt": "2026-12-30T15:50:57+09:00"
     },
     {
       "nameKo": "아자파의 영혼핵",
       "nameEn": "Soul Core of Azcapa",
       "category": "socketable",
-      "exaltedValue": 659.81,
-      "updatedAt": "2026-12-30T09:37:31+09:00"
+      "exaltedValue": 622.41,
+      "updatedAt": "2026-12-30T15:50:57+09:00"
     },
     {
       "nameKo": "치카틀의 영혼핵",
@@ -102,29 +102,29 @@
       "nameKo": "지콰니의 영혼핵",
       "nameEn": "Soul Core of Jiquani",
       "category": "socketable",
-      "exaltedValue": 576.38,
-      "updatedAt": "2026-12-30T09:37:31+09:00"
+      "exaltedValue": 544.14,
+      "updatedAt": "2026-12-30T15:50:57+09:00"
     },
     {
       "nameKo": "철 룬",
       "nameEn": "Iron Rune",
       "category": "socketable",
-      "exaltedValue": 27.44,
-      "updatedAt": "2026-12-30T09:37:31+09:00"
+      "exaltedValue": 28.78,
+      "updatedAt": "2026-12-30T15:50:57+09:00"
     },
     {
       "nameKo": "폭풍 룬",
       "nameEn": "Storm Rune",
       "category": "socketable",
-      "exaltedValue": 5.39,
-      "updatedAt": "2026-12-30T09:37:31+09:00"
+      "exaltedValue": 5.76,
+      "updatedAt": "2026-12-30T15:50:57+09:00"
     },
     {
       "nameKo": "소멸의 징조",
       "nameEn": "Omen of Whittling",
       "category": "socketable",
-      "exaltedValue": 2214.53,
-      "updatedAt": "2026-12-30T09:37:31+09:00"
+      "exaltedValue": 2273.47,
+      "updatedAt": "2026-12-30T15:50:57+09:00"
     },
     {
       "nameKo": "절연된 감정의 증류액",
@@ -142,29 +142,29 @@
       "nameKo": "왕과의 알현",
       "nameEn": "An Audience with the King",
       "category": "endgame",
-      "exaltedValue": 158.39,
-      "updatedAt": "2026-12-30T09:37:31+09:00"
+      "exaltedValue": 148.45,
+      "updatedAt": "2026-12-30T15:50:57+09:00"
     },
     {
       "nameKo": "균열석",
       "nameEn": "Breachstone",
       "category": "endgame",
-      "exaltedValue": 361.79,
-      "updatedAt": "2026-12-30T09:37:31+09:00"
+      "exaltedValue": 316.57,
+      "updatedAt": "2026-12-30T15:50:57+09:00"
     },
     {
       "nameKo": "균열 파편",
       "nameEn": "Breach Splinter",
       "category": "endgame",
-      "exaltedValue": 0.91,
-      "updatedAt": "2026-12-30T09:37:31+09:00"
+      "exaltedValue": 0.81,
+      "updatedAt": "2026-12-30T15:50:57+09:00"
     },
     {
       "nameKo": "환영 조각",
       "nameEn": "Simulacrum Splinter",
       "category": "endgame",
-      "exaltedValue": 13.51,
-      "updatedAt": "2026-12-30T09:37:31+09:00"
+      "exaltedValue": 12.57,
+      "updatedAt": "2026-12-30T15:50:57+09:00"
     },
     {
       "nameKo": "경로석 (티어 15)",
